@@ -9,7 +9,7 @@ Checks, on https://kylee2329-cpu.github.io/Winter-office/ :
   5. HUD still auto-hides after 4 s; the 16:9 stage, the still picture and the
      canvas animations (snow in the windows only, steam, fire) are alive
   5b. the play button stops and restarts picture + music together
-  6. service worker is winter-studio-v5 and audio is not intercepted
+  6. service worker is winter-studio-v6 and audio is not intercepted
   7. zero console errors / page errors / failed requests
 """
 import json, os, sys, time
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     pg.on("response", lambda r: audio_reqs.append((r.status, r.url.split('/')[-1]))
           if '/assets/audio/' in r.url else None)
 
-    pg.goto(URL, wait_until="load")
+    pg.goto(URL + "?testHour=23&testMin=0", wait_until="load")   # bright evening frame
     pg.wait_for_timeout(2000)
     log("loaded " + URL + " title=" + pg.title())
 
@@ -225,7 +225,7 @@ with sync_playwright() as p:
                 caches: keys, cached};
     }""")
     log("sw: " + json.dumps(sw))
-    assert any("winter-studio-v5" in k for k in sw["caches"]), sw
+    assert any("winter-studio-v6" in k for k in sw["caches"]), sw
     assert not any("/assets/audio/" in c for c in sw["cached"]), sw
     log("audio responses seen: " + json.dumps(audio_reqs[-8:]))
 

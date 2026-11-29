@@ -78,53 +78,123 @@
   }
   body.ui-visible #vignette { opacity: .72; }
 
-  /* ---------------- time + weather widget (top left) ---------------- */
+  /* ---------------- time + weather widget (top left, 2× reading size) ------- */
   #clock {
-    position: fixed; z-index: 3;
-    top: max(22px, calc(env(safe-area-inset-top, 0px) + 18px));
-    left: max(24px, 2.6vw);
-    padding: 13px 19px 12px;
-    border-radius: 17px;
+    position: fixed; z-index: 4;
+    top: max(26px, calc(env(safe-area-inset-top, 0px) + 20px));
+    left: max(30px, 2.8vw);
+    padding: 17px 26px 15px;
+    border-radius: 22px;
     background: linear-gradient(158deg, rgba(20, 23, 30, .34), rgba(9, 11, 15, .20));
     border: 1px solid rgba(255, 255, 255, .10);
     -webkit-backdrop-filter: blur(16px) saturate(1.15);
     backdrop-filter: blur(16px) saturate(1.15);
-    box-shadow: 0 14px 36px rgba(0, 0, 0, .30), inset 0 1px 0 rgba(255, 255, 255, .06);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .06);
     pointer-events: none;
     opacity: 0; transform: translateY(-9px);
-    transition: opacity .8s var(--ease), transform .8s var(--ease);
+    transition: opacity .8s var(--ease), transform .8s var(--ease),
+                top 1.2s var(--ease), left 1.2s var(--ease), padding 1.2s var(--ease),
+                background .9s var(--ease), border-color .9s var(--ease), box-shadow .9s var(--ease);
   }
   #clock.on { opacity: 1; transform: none; }
   #clock .t {
     font-family: Georgia, "Times New Roman", "Noto Serif KR", serif;
     font-variant-numeric: tabular-nums;
     font-weight: 400;
-    font-size: clamp(27px, 3.2vw, 41px);
-    letter-spacing: .06em;
+    font-size: clamp(52px, 6.2vw, 80px);
+    letter-spacing: .05em;
     line-height: 1;
     color: rgba(255, 249, 240, .96);
-    text-shadow: 0 2px 26px rgba(0, 0, 0, .55), 0 1px 3px rgba(0, 0, 0, .45);
+    text-shadow: 0 3px 34px rgba(0, 0, 0, .55), 0 1px 4px rgba(0, 0, 0, .45);
   }
   #clock .row {
-    margin-top: 8px;
-    display: flex; align-items: center; gap: 6px;
-    font-size: clamp(10.5px, .95vw, 12.5px);
-    letter-spacing: .09em;
+    margin-top: 12px;
+    display: flex; align-items: center; gap: 9px;
+    font-size: clamp(19px, 1.85vw, 25px);
+    letter-spacing: .07em;
     color: rgba(255, 255, 255, .70);
-    text-shadow: 0 1px 12px rgba(0, 0, 0, .6);
+    text-shadow: 0 2px 16px rgba(0, 0, 0, .6);
     white-space: nowrap;
   }
-  #clock .d { font-weight: 500; letter-spacing: .12em; }
-  #clock .wx { width: 15px; height: 15px; flex: 0 0 15px; opacity: .92; margin-right: 1px; }
+  #clock .d { font-weight: 500; letter-spacing: .10em; }
+  #clock .wx { width: 28px; height: 28px; flex: 0 0 28px; opacity: .92; margin-right: 1px; }
   #clock .sep { opacity: .34; }
   #clock .sep2 { opacity: .34; margin: 0 1px; }
   #clock .temp { color: rgba(255, 249, 240, .92); font-variant-numeric: tabular-nums; }
   #clock .cond { color: rgba(255, 255, 255, .74); }
   #clock.no-wx [data-wx] { display: none; }
 
+  /* ================= day schedule: four phases =================
+     01:00–07:30 수면   dark curtain, faint warm-grey clock in the middle
+     07:30–09:30 모닝   bright studio · snow · steam · fire, clock, music boosted
+     09:30–22:00 외출   nearly-off dark panel, only a whisper of the clock
+     22:00–01:00 밤     bright studio, clock, music at the listener’s own volume
+     `quiet` = a dark phase; the #sleep curtain sits over picture and canvas. */
+  #sleep {
+    position: fixed; inset: 0; z-index: 3; pointer-events: none;
+    background: radial-gradient(130% 100% at 50% 44%, #07080c 0%, #06070b 55%, #040509 100%);
+    opacity: 0;
+    transition: opacity 2.4s var(--ease);
+  }
+  body.quiet #sleep { opacity: 1; }
+  body.quiet.sleep-instant #sleep { transition: none; }
+
+  /* 01:00 – 07:30 : the clock glides to the middle of the dark screen */
+  body.sleep #clock {
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    padding: 24px 38px 22px;
+    background: linear-gradient(158deg, rgba(255, 246, 232, .030), rgba(255, 246, 232, .012));
+    border-color: rgba(255, 244, 226, .07);
+    box-shadow: 0 0 90px rgba(0, 0, 0, .45);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  body.sleep.sleep-instant #clock { transition: none; }
+  body.sleep #clock .t {
+    font-size: clamp(60px, 7.2vw, 94px);
+    color: rgba(206, 195, 179, .60);
+    text-shadow: none;
+  }
+  body.sleep #clock .row {
+    margin-top: 15px;
+    color: rgba(238, 228, 214, .26);
+    text-shadow: none;
+  }
+  body.sleep #clock .temp { color: rgba(214, 202, 185, .50); }
+  body.sleep #clock .cond { color: rgba(238, 228, 214, .26); }
+
+  /* 09:30 – 22:00 : almost off — a whisper of a clock in its usual corner */
+  body.away #clock {
+    transform: none;
+    padding: 11px 15px 10px;
+    background: none; border-color: transparent; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  body.away #clock .t {
+    font-size: clamp(26px, 3vw, 38px);
+    color: rgba(206, 195, 179, .20);
+    text-shadow: none;
+  }
+  body.away #clock .row {
+    margin-top: 7px;
+    font-size: clamp(11px, 1vw, 13px);
+    letter-spacing: .08em;
+    color: rgba(238, 228, 214, .11);
+    text-shadow: none;
+  }
+  body.away #clock .temp { color: rgba(214, 202, 185, .17); }
+  body.away #clock .cond { color: rgba(238, 228, 214, .11); }
+  body.away #clock .wx { width: 15px; height: 15px; flex-basis: 15px; }
+
+  body.quiet #hud { background: rgba(10, 11, 14, .55); }
+  body.quiet #toast { background: rgba(8, 10, 13, .6); color: rgba(255, 255, 255, .55); }
+  /* the quiet start card is centred where the clock is: keep the clock hidden
+     until the card is dismissed, then let it fade in */
+  body.quiet:not(.framing) #clock { opacity: 0; }
+
   /* ---------------- HUD ---------------- */
   #hud {
-    position: fixed; z-index: 4; left: 50%; bottom: max(20px, 3.2vh);
+    position: fixed; z-index: 5; left: 50%; bottom: max(20px, 3.2vh);
     transform: translate(-50%, 24px);
     display: flex; align-items: center; gap: 8px;
     padding: 8px; border-radius: 999px;
@@ -151,9 +221,10 @@
   #hud .ctl:hover { background: rgba(255, 255, 255, .14); }
   #hud .ctl:active { transform: scale(.93); }
   #hud .ctl svg { width: 19px; height: 19px; display: block; }
-  #hud .ctl .i-play { display: none; }
-  #hud .ctl.playing .i-pause { display: none; }
-  #hud .ctl.playing .i-play { display: block; }
+  #hud .ctl .i-pause { display: none; }
+  #hud .ctl .i-play { display: block; }
+  #hud .ctl.playing .i-pause { display: block; }
+  #hud .ctl.playing .i-play { display: none; }
   #hud .ctl.off { opacity: .38; }
   #hud .vol {
     display: flex; align-items: center; padding: 0 6px 0 2px;
@@ -177,7 +248,7 @@
 
   /* ---------------- start overlay ---------------- */
   #start {
-    position: fixed; inset: 0; z-index: 6;
+    position: fixed; inset: 0; z-index: 7;
     display: grid; place-items: center;
     background:
       radial-gradient(80% 65% at 50% 45%, rgba(10, 12, 16, .30), rgba(6, 7, 9, .78) 100%);
@@ -247,9 +318,61 @@
   }
   #start .fine .credits { font-size: 10.5px; color: rgba(255, 255, 255, .30); letter-spacing: .02em; }
 
+  /* dark phases: the start card turns into a quiet, low-luminance notice */
+  #start .quiet { display: none; }
+  body.quiet #start .sub,
+  body.quiet #start #btnStart,
+  body.quiet #start #btnSkip,
+  body.quiet #start .fine { display: none; }
+  body.quiet #start .quiet { display: block; animation: rise .9s var(--ease) both .1s; }
+  body.quiet #start {
+    background: radial-gradient(85% 70% at 50% 45%, rgba(6, 7, 10, .42), rgba(4, 5, 8, .88) 100%);
+  }
+  body.quiet #start .kicker { color: rgba(255, 255, 255, .20); }
+  body.quiet #start h1 {
+    font-size: clamp(24px, 3vw, 36px);
+    color: rgba(212, 202, 188, .52);
+    text-shadow: none;
+  }
+  #start .quiet .q-label {
+    margin: clamp(16px, 2.2vh, 24px) 0 0;
+    font-size: clamp(11px, 1.05vw, 13.5px);
+    letter-spacing: .30em; text-transform: uppercase;
+    color: rgba(232, 222, 208, .38);
+  }
+  #start .quiet .q-desc {
+    margin: 12px 0 clamp(24px, 3.4vh, 36px);
+    font-size: clamp(12.5px, 1.15vw, 15px);
+    line-height: 1.75; letter-spacing: .03em;
+    color: rgba(238, 230, 220, .34);
+  }
+  #btnQuiet, #btnQuietPlay {
+    appearance: none; cursor: pointer;
+    border-radius: 999px;
+    font-size: clamp(12.5px, 1.15vw, 15px);
+    letter-spacing: .04em;
+    transition: background .25s var(--ease), border-color .25s var(--ease), color .25s var(--ease);
+  }
+  #btnQuiet {
+    display: inline-block;
+    border: 1px solid rgba(238, 228, 214, .16);
+    padding: 13px 28px;
+    color: rgba(240, 233, 223, .60);
+    background: rgba(255, 255, 255, .02);
+  }
+  #btnQuiet:hover { background: rgba(255, 255, 255, .06); color: rgba(248, 243, 236, .80); }
+  #btnQuietPlay {
+    display: block; margin: 14px auto 0;
+    border: 0; padding: 8px 12px;
+    background: none; color: rgba(238, 228, 214, .30);
+    text-decoration: underline; text-underline-offset: 4px;
+    text-decoration-color: rgba(238, 228, 214, .16);
+  }
+  #btnQuietPlay:hover { color: rgba(248, 243, 236, .55); }
+
   /* ---------------- toast ---------------- */
   #toast {
-    position: fixed; z-index: 5; left: 50%; top: max(22px, 3.4vh);
+    position: fixed; z-index: 6; left: 50%; top: max(22px, 3.4vh);
     max-width: min(88vw, 760px); text-align: center;
     transform: translate(-50%, -14px);
     padding: 10px 18px; border-radius: 999px;
@@ -267,10 +390,19 @@
     #hud .ctl { width: 42px; height: 42px; flex-basis: 42px; }
     #hud .ctl svg { width: 17px; height: 17px; }
     #vol { width: 62px; }
-    #clock { top: max(14px, calc(env(safe-area-inset-top, 0px) + 10px)); left: 14px; padding: 10px 14px 9px; }
+    #clock { top: max(14px, calc(env(safe-area-inset-top, 0px) + 10px)); left: 14px; padding: 13px 18px 11px; border-radius: 18px; }
+    #clock .t { font-size: clamp(42px, 12vw, 58px); }
+    #clock .row { margin-top: 9px; font-size: 16px; letter-spacing: .04em; gap: 6px; }
+    #clock .wx { width: 22px; height: 22px; flex-basis: 22px; }
+    body.sleep #clock { padding: 18px 24px 16px; }
+    body.sleep #clock .t { font-size: clamp(52px, 15vw, 72px); }
+    body.sleep #clock .row { font-size: 15px; }
+    body.away #clock { padding: 9px 12px 8px; }
+    body.away #clock .t { font-size: 26px; }
+    body.away #clock .row { font-size: 10.5px; }
   }
   @media (orientation: portrait) and (max-width: 620px) {
-    #clock .t { font-size: 30px; }
+    #clock .t { font-size: 54px; }
   }
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -278,6 +410,27 @@
 </style>
 </head>
 <body>
+  <script>
+    /* paint the right phase before the first frame so a 3 a.m. or 3 p.m. open
+       never flashes the bright studio (the four-phase table lives in app.js). */
+    (function () {
+      try {
+        var d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+        var q = new URLSearchParams(location.search);
+        if (/^\d{1,2}$/.test(q.get('testHour') || '')) {
+          m = Math.min(23, +q.get('testHour')) * 60 +
+              (/^\d{1,2}$/.test(q.get('testMin') || '') ? Math.min(59, +q.get('testMin')) : 0);
+        }
+        var auto = true;
+        try { auto = localStorage.getItem('ws.autoSchedule') !== 'false'; } catch (e) {}
+        var p = (m >= 60 && m < 450) ? 'sleep' : (m >= 450 && m < 570) ? 'morning'
+              : (m >= 570 && m < 1320) ? 'away' : 'evening';
+        if (auto && (p === 'sleep' || p === 'away')) {
+          document.body.className = p + ' quiet sleep-instant';
+        }
+      } catch (e) {}
+    })();
+  </script>
   <div id="bg" aria-hidden="true"></div>
 
   <div id="stageWrap">
@@ -287,6 +440,7 @@
     </div>
   </div>
   <div id="vignette" aria-hidden="true"></div>
+  <div id="sleep" aria-hidden="true"></div>
 
   <div id="clock" class="on no-wx" aria-live="off">
     <div class="t">--:--</div>
@@ -312,6 +466,9 @@
     <button id="btnClock" class="ctl" type="button" aria-label="시간·날씨 숨기기" title="시간·날씨 표시">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.1"/><path d="M12 7.4V12l3.1 1.9"/></svg>
     </button>
+    <button id="btnAuto" class="ctl" type="button" aria-label="자동 시간표 끄기" title="자동 시간표 (수면·모닝·외출·밤)">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.8 3.9a8.2 8.2 0 1 0 5.3 12.6 6.5 6.5 0 0 1-5.3-12.6z"/></svg>
+    </button>
     <button id="btnFit" class="ctl" type="button" aria-label="화면 맞춤 전환" title="꽉 채우기/비율 유지">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-7.2 7.2M10 20H4v-6M4 20l7.2-7.2"/></svg>
     </button>
@@ -331,6 +488,12 @@
       </button>
       <button id="btnSkip" type="button">음악 없이 장면만 보기</button>
       <p class="fine">배경은 이미 켜져 있습니다 · 화면을 누르면 조작 버튼이 4초간 나타납니다<br>화면이 꺼지지 않도록 계속 켜 두는 모드로 동작합니다<br><span class="credits">비발디〈겨울〉Ⅱ. 라르고 · 바흐〈G선상의 아리아〉 · 생상스〈백조〉<br>바흐 무반주 첼로 모음곡 1번 · 마스네〈타이스의 명상곡〉 · 그리그〈오제의 죽음〉<br>수크〈성 바츨라프 명상곡〉 · 드보르자크〈로만자〉 · 파헬벨〈캐논〉 · 하이든〈종달새〉<br>퍼블릭 도메인 · CC 라이선스 연주 음원 10곡 (Wikimedia Commons · Musopen)</span></p>
+      <div class="quiet">
+        <p class="q-label" id="qLabel">수면 모드 · 01:00 – 07:30</p>
+        <p class="q-desc" id="qDesc">조용한 밤입니다 · 07:30에 음악과 함께 깨어납니다</p>
+        <button id="btnQuiet" type="button">화면 꺼 두기</button>
+        <button id="btnQuietPlay" type="button">지금 스튜디오 · 음악 켜기</button>
+      </div>
     </div>
   </div>
 

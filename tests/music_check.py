@@ -41,7 +41,7 @@ with rangeserver.server(root=APP, port=PORT) as base:
         pg.on("pageerror", lambda e: (out["errors"].append("pageerror: " + str(e))))
         pg.on("requestfailed", lambda r: out["errors"].append(f"reqfail {r.url} {r.failure}"))
 
-        pg.goto(base + "/", wait_until="load")
+        pg.goto(base + "/?testHour=23&testMin=0", wait_until="load")   # rehearse the bright evening frame
         pg.wait_for_timeout(1500)
 
         # --- audio files served with Range support (bypass the service worker) ---

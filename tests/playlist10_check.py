@@ -43,7 +43,7 @@ with rangeserver.server(root=APP, port=PORT) as base:
         pg.on("pageerror", lambda e: errors.append("pageerror:" + str(e)))
         pg.on("requestfailed", lambda r: errors.append(f"reqfail:{r.url}:{r.failure}"))
 
-        pg.goto(base + "/", wait_until="load")
+        pg.goto(base + "/?testHour=23&testMin=0", wait_until="load")   # bright evening frame
         pg.wait_for_timeout(1200)
 
         tracks = pg.evaluate("() => window.MusicEngine.TRACKS")

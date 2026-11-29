@@ -17,7 +17,7 @@ with rangeserver.server(root=APP, port=8792) as base:
         pg=ctx.new_page(); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append('console:'+m.text) if m.type=='error' else None)
-        pg.goto(base, wait_until='load'); pg.wait_for_timeout(2500)
+        pg.goto(base + '/?testHour=23&testMin=0', wait_until='load'); pg.wait_for_timeout(2500)
 
         out['manifest']=pg.evaluate("""async()=>{const r=await fetch('manifest.webmanifest'); const j=await r.json();
             return {status:r.status, name:j.name, display:j.display, icons:j.icons.length, start_url:j.start_url};}""")
@@ -42,7 +42,7 @@ with rangeserver.server(root=APP, port=8792) as base:
         ctx.close()
 
         ctx2=b.new_context(viewport={'width':390,'height':844}, is_mobile=True, has_touch=True)
-        pg2=ctx2.new_page(); pg2.goto(base, wait_until='load'); pg2.wait_for_timeout(2000)
+        pg2=ctx2.new_page(); pg2.goto(base + '/?testHour=23&testMin=0', wait_until='load'); pg2.wait_for_timeout(2000)
         pg2.screenshot(path=f'{SHOTS}/final-mobile-start.png')
         pg2.click('#btnStart'); pg2.wait_for_timeout(2000)
         pg2.evaluate('()=>window.__frame.showUI()'); pg2.wait_for_timeout(400)

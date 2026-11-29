@@ -44,7 +44,7 @@ with rangeserver.server(root=APP, port=8790 if name == 'tablet' else 8791) as ba
         page.on('response', lambda r: errors.append(('http', r.status, r.url)) if r.status >= 400 else None)
 
         r = {}
-        page.goto(base, wait_until='load')
+        page.goto(base + '/?testHour=23&testMin=0', wait_until='load')   # bright evening frame
         page.wait_for_timeout(2500)
         log('loaded')
         r['initial'] = page.evaluate('() => window.__frame.state()')

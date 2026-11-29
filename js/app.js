@@ -19,6 +19,11 @@
   const btnFull = document.getElementById('btnFull');
   const volEl = document.getElementById('vol');
   const toastEl = document.getElementById('toast');
+  const qLabel = document.getElementById('qLabel');
+  const qDesc = document.getElementById('qDesc');
+  const btnQuiet = document.getElementById('btnQuiet');
+  const btnQuietPlay = document.getElementById('btnQuietPlay');
+  const btnAuto = document.getElementById('btnAuto');
 
   let scene = null;
   let music = null;
@@ -29,6 +34,7 @@
   let toastTimer = null;
   let started = false;
   let shownAt = 0;
+  let testShiftMs = 0;              // ?testHour=&testMin= or __frame.setTestTime()
 
   /* ---------------- preferences ---------------- */
   const store = {
@@ -74,7 +80,7 @@
 
   /* ---------------- clock ---------------- */
   function paintClock() {
-    const d = new Date();
+    const d = now();
     const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
     timeEl.textContent = hh + ':' + mm;
@@ -85,6 +91,187 @@
   setInterval(paintClock, 1000 * 10);
   // keep the minute hand honest even when timers are throttled
   setInterval(paintClock, 1000 * 20);
+
+  /* =============================================================
+     Four-phase day schedule (the tablet's local time)
+       01:00–07:30  sleep   dark curtain · faint centred clock · no music · no canvas
+       07:30–09:30  morning bright studio · clock · music at 1.35× (min .85, cap 1.0)
+       09:30–22:00  day     nearly-off dark panel · no music · no canvas (nobody home)
+       22:00–01:00  evening bright studio · clock · music at the listener's volume
+     A tap on play / music during a dark phase steps out of the table until the
+     next boundary; the HUD moon button turns the table itself off.
+     ============================================================= */
+  const PHASES = [
+    { id: 'sleep', from: 1 * 60, to: 7 * 60 + 30 },
+    { id: 'morning', from: 7 * 60 + 30, to: 9 * 60 + 30 },
+    { id: 'day', from: 9 * 60 + 30, to: 22 * 60 },
+    { id: 'evening', from: 22 * 60, to: 24 * 60 },
+    { id: 'evening', from: 0, to: 1 * 60 }
+  ];
+
+  let autoSchedule = store.get('autoSchedule', true) !== false;
+  let phase = 'manual';             // phase actually on screen
+  let overridePhase = null;         // a dark phase the listener stepped out of
+  let morningTouched = false;       // the volume slider was moved by hand in morning
+  let musicUserOff = false;         // the listener switched the music off themselves
+  let audioUnlocked = false;        // a play() has gone through, or a button was pressed
+
+  function now() { return testShiftMs ? new Date(Date.now() + testShiftMs) : new Date(); }
+
+  function phaseOf(d) {
+    const m = d.getHours() * 60 + d.getMinutes();
+    for (let i = 0; i < PHASES.length; i++) {
+      const p = PHASES[i];
+      if (m >= p.from && m < p.to) return p.id;
+    }
+    return 'evening';
+  }
+
+  function isQuiet() { return phase === 'sleep' || phase === 'day'; }
+
+  function baseVolume() { return Number(volEl.value) / 100; }
+  function effectiveVolume() {
+    const base = baseVolume();
+    if (phase !== 'morning' || morningTouched) return base;
+    return Math.min(1, Math.max(0.85, base * 1.35));   // morning boost
+  }
+  function applyVolume() { if (music) music.setVolume(effectiveVolume()); }
+
+  function updateQuietCard() {
+    if (!qLabel) return;
+    const cta = document.getElementById('btnQuiet');
+    if (phase === 'sleep') {
+      qLabel.textContent = '수면 모드 · 01:00 – 07:30';
+      qDesc.textContent = '조용한 밤입니다 · 07:30에 음악과 함께 깨어납니다';
+      if (cta) cta.textContent = '시계만 보기';
+    } else if (phase === 'day') {
+      qLabel.textContent = '외출 · 절전 · 09:30 – 22:00';
+      qDesc.textContent = '집을 비우는 시간이라 화면을 거의 꺼 둡니다 · 22:00에 다시 켜집니다';
+      if (cta) cta.textContent = '화면 꺼 둔 채 두기';
+    } else {
+      if (cta) cta.textContent = '시계만 보기';
+    }
+  }
+
+  function syncPhase() {
+    const quiet = isQuiet();
+    document.body.classList.remove('sleep', 'away', 'morning', 'evening', 'manual');
+    document.body.classList.add(phase === 'day' ? 'away' : phase);
+    document.body.classList.toggle('quiet', quiet);
+    updateQuietCard();
+
+    if (quiet) {
+      if (scene && scene.running) scene.pause();
+      if (music && !music.audio.paused) music.pause();
+      if (musicWanted) {
+        btnMusic.classList.add('off');
+        btnMusic.setAttribute('aria-label', '음악 켜기');
+      }
+      if (!paused) {
+        btnPlay.classList.remove('playing');
+        btnPlay.setAttribute('aria-label', '장면·음악 재생');
+      }
+      hideUI();
+    } else if (!paused) {
+      btnPlay.classList.add('playing');
+      btnPlay.setAttribute('aria-label', '장면·음악 일시정지');
+    }
+
+    btnAuto.classList.toggle('off', !autoSchedule);
+    btnAuto.setAttribute('aria-label', autoSchedule ? '자동 시간표 끄기' : '자동 시간표 켜기');
+    btnAuto.title = autoSchedule
+      ? '자동 시간표 켜짐 · 수면 01:00 / 모닝 07:30 / 외출 09:30 / 밤 22:00'
+      : '자동 시간표 꺼짐 · 계속 스튜디오 · 음악';
+    applyVolume();
+  }
+
+  function announce(prev, next) {
+    if (!started || paused) return;
+    if (scene && !scene.running) playScene();
+    const wantMusic = !musicUserOff && (musicWanted || audioUnlocked);
+    if (wantMusic) {
+      startMusic();
+      toast(next === 'morning' ? '모닝 모드 · 음악을 조금 크게 켰습니다'
+          : next === 'evening' ? '밤 감상 모드 · 잔잔하게 다시 켭니다'
+          : '스튜디오를 다시 켰습니다', 3800);
+    } else {
+      toast(next === 'morning' ? '모닝 모드 · 스튜디오를 켰습니다' : '스튜디오를 다시 켰습니다', 3200);
+    }
+  }
+
+  function applyPhase(force) {
+    armPhaseTimer();
+    const raw = autoSchedule ? phaseOf(now()) : 'manual';
+    if (overridePhase && overridePhase !== raw) overridePhase = null;
+    const next = (autoSchedule && overridePhase !== raw) ? raw : 'manual';
+    if (next === phase && !force) return phase;
+    const prev = phase;
+    phase = next;
+    morningTouched = false;
+    syncPhase();
+    if (!force && prev !== next && !isQuiet()) announce(prev, next);
+    return phase;
+  }
+
+  /* the listener asked for the studio in the middle of a dark phase */
+  function overrideQuiet() {
+    const raw = autoSchedule ? phaseOf(now()) : 'manual';
+    overridePhase = raw;
+    phase = 'manual';
+    paused = false;
+    audioUnlocked = true;
+    syncPhase();
+    if (scene && !scene.running) playScene();
+    startMusic();
+    toast('자동 시간표 잠시 해제 · 스튜디오와 음악을 켰습니다 (다음 구간에 다시 적용)', 4600);
+  }
+
+  /* wake exactly on the boundary (01:00 / 07:30 / 09:30 / 22:00), with a slow
+     timer as a safety net for throttled or sleeping pages */
+  let phaseTimer = null;
+
+  function msToNextBoundary() {
+    const d = now();
+    const m = d.getHours() * 60 + d.getMinutes();
+    let next = 24 * 60;
+    for (let i = 0; i < PHASES.length; i++) {
+      if (PHASES[i].to > m && PHASES[i].to < next) next = PHASES[i].to;
+    }
+    return (next - m) * 60000 - d.getSeconds() * 1000 - d.getMilliseconds() + 500;
+  }
+
+  function armPhaseTimer() {
+    clearTimeout(phaseTimer);
+    phaseTimer = setTimeout(() => { applyPhase(false); }, Math.max(600, Math.min(msToNextBoundary(), 30 * 60000)));
+  }
+
+  function setTestTime(h, m, s) {
+    const real = new Date();
+    const target = ((h * 60 + m) * 60 + (s || 0)) * 1000;
+    const live = ((real.getHours() * 60 + real.getMinutes()) * 60 + real.getSeconds()) * 1000 + real.getMilliseconds();
+    testShiftMs = target - live;
+    paintClock();
+    applyPhase(false);        // same path as the clock crossing the boundary itself
+    return { clock: timeEl.textContent, phase: phase };
+  }
+
+  function clearTestTime() {
+    testShiftMs = 0;
+    paintClock();
+    applyPhase(false);
+    return { clock: timeEl.textContent, phase: phase };
+  }
+
+  // ?testHour=3&testMin=0 — rehearsing a phase on a real device
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const h = q.get('testHour');
+    if (!h || !/^\d{1,2}$/.test(h)) return;
+    const m = q.get('testMin');
+    setTestTime(Math.min(23, Number(h)), m && /^\d{1,2}$/.test(m) ? Math.min(59, Number(m)) : 0, 0);
+  })();
+
+  setInterval(() => applyPhase(false), 10000);
 
   /* ---------------- weather (Open-Meteo, no key, 광교) ---------------- */
   const wxIconEl = clockEl.querySelector('.wx');
@@ -229,18 +416,21 @@
     const m = ensureMusic();
     if (!m) return;
     musicWanted = true;
+    musicUserOff = false;
+    m.setVolume(effectiveVolume());          // the ramp must aim at the phase's level
     try { await m.start(); } catch (e) {
       musicWanted = false;
       toast('음악을 시작하지 못했어요 — 다시 한 번 눌러 주세요');
       return;
     }
-    m.setVolume(Number(volEl.value) / 100);
+    m.setVolume(effectiveVolume());
     btnMusic.classList.remove('off');
     btnMusic.setAttribute('aria-label', '음악 끄기');
   }
 
   function stopMusic() {
     musicWanted = false;
+    musicUserOff = true;          // the listener asked for quiet: respect it at every boundary
     if (music) music.pause();
     btnMusic.classList.add('off');
     btnMusic.setAttribute('aria-label', '음악 켜기');
@@ -308,12 +498,17 @@
   }
 
   /* ---------------- wiring ---------------- */
-  // one button holds the whole frame: picture motion and music together
+  // one button holds the whole frame: picture motion and music together.
+  // In a dark phase it is the way back to the studio — the schedule steps
+  // aside until the next boundary.
   btnPlay.addEventListener('click', () => {
+    audioUnlocked = true;
     if (paused) {
       paused = false;
       playScene();
-      if (musicWanted) startMusic();
+      if (musicWanted && !musicUserOff) startMusic();
+    } else if (isQuiet()) {
+      overrideQuiet();
     } else {
       paused = true;
       pauseScene();
@@ -323,9 +518,11 @@
   });
 
   btnMusic.addEventListener('click', () => {
+    audioUnlocked = true;
     if (!musicWanted) {
       if (paused) { paused = false; playScene(); }   // asking for music revives the frame
-      startMusic();
+      if (isQuiet() && !overridePhase) overrideQuiet();
+      else startMusic();
     } else {
       stopMusic();
     }
@@ -333,10 +530,14 @@
   });
 
   volEl.addEventListener('input', () => {
-    const v = Number(volEl.value) / 100;
-    store.set('volume', Number(volEl.value));
-    if (music) music.setVolume(v);
-    if (!musicWanted && v > 0 && !paused) startMusic();
+    const v = Number(volEl.value);
+    store.set('volume', v);
+    if (phase === 'morning') morningTouched = true;   // a hand on the slider wins over the boost
+    applyVolume();
+    if (!musicWanted && v > 0 && !paused) {
+      audioUnlocked = true;
+      if (isQuiet()) overrideQuiet(); else startMusic();
+    }
     showUI();
   });
 
@@ -353,10 +554,31 @@
   btnFull.addEventListener('click', toggleFullscreen);
   document.getElementById('btnFull').addEventListener('dblclick', (e) => e.stopPropagation());
 
+  /* the schedule itself, on or off (kept in storage) */
+  btnAuto.addEventListener('click', () => {
+    autoSchedule = !autoSchedule;
+    store.set('autoSchedule', autoSchedule);
+    overridePhase = null;
+    phase = 'manual';
+    applyPhase(true);
+    if (!autoSchedule) {
+      if (!paused) {
+        if (scene && !scene.running) playScene();
+        if (!musicUserOff) startMusic();
+      }
+      toast('자동 시간표 꺼짐 · 스튜디오와 음악을 계속 켜 둡니다', 3800);
+    } else {
+      toast('자동 시간표 켜짐 · 수면 01:00 / 모닝 07:30 / 외출 09:30 / 밤 22:00', 4600);
+    }
+    showUI();
+  });
+
   document.getElementById('btnStart').addEventListener('click', async (e) => {
     e.stopPropagation();
     started = true;
     paused = false;
+    audioUnlocked = true;
+    document.body.classList.add('framing');
     startEl.classList.add('hidden');
     document.body.classList.remove('intro');
     playScene();
@@ -371,9 +593,40 @@
     e.stopPropagation();
     started = true;
     paused = false;
+    audioUnlocked = true;
+    musicUserOff = true;              // "음악 없이" — the schedule leaves it off too
+    document.body.classList.add('framing');
     startEl.classList.add('hidden');
     document.body.classList.remove('intro');
-    playScene();
+    if (isQuiet()) { /* a dark phase keeps the screen dark, the listener can tap play */ }
+    else playScene();
+    keepAwake();
+    toggleFullscreen();
+    showUI();
+  });
+
+  /* dark phases: keep the curtain (and fullscreen), no studio, no music */
+  btnQuiet.addEventListener('click', (e) => {
+    e.stopPropagation();
+    started = true;
+    paused = false;
+    audioUnlocked = true;
+    document.body.classList.add('framing');
+    startEl.classList.add('hidden');
+    document.body.classList.remove('intro');
+    syncPhase();
+    keepAwake();
+    toggleFullscreen();
+  });
+
+  /* dark phases: step out of the table right now */
+  btnQuietPlay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    started = true;
+    document.body.classList.add('framing');
+    startEl.classList.add('hidden');
+    document.body.classList.remove('intro');
+    overrideQuiet();
     keepAwake();
     toggleFullscreen();
     showUI();
@@ -386,8 +639,9 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      applyPhase(false);          // the tablet may have slept straight through a boundary
       keepAwake();
-      if (!paused) {
+      if (!paused && !isQuiet()) {
         playScene();
         if (musicWanted && music && music.audio.paused) music.start().catch(() => {});
       }
@@ -401,6 +655,9 @@
   const volPref = store.get('volume', 62);
   volEl.value = String(volPref);
   ensureScene();                 // the picture is alive before the first tap
+  applyPhase(true);              // ...and falls dark at once if this is a dark phase
+  // the curtain was painted before the first frame; let later changes ease again
+  setTimeout(() => document.body.classList.remove('sleep-instant'), 1400);
 
   if (window.matchMedia('(display-mode: fullscreen)').matches) {
     document.body.classList.remove('intro');
@@ -446,6 +703,18 @@
     setClock,
     setFit,
     nextTrack: () => { if (music) music.next(); },
+    setTestTime,
+    clearTestTime,
+    applyPhase,
+    setAutoSchedule: (on) => {
+      autoSchedule = !!on;
+      store.set('autoSchedule', autoSchedule);
+      phase = 'manual';
+      applyPhase(true);
+      return autoSchedule;
+    },
+    phase: () => phase,
+    quiet: () => isQuiet(),
     state: () => ({
       imgReady: !!(img.complete && img.naturalWidth),
       stageW: stageEl.clientWidth,
@@ -473,6 +742,16 @@
       sceneMask: !!(scene && scene.maskReady),
       sceneFlakes: scene ? scene.flakes : 0,
       contain: document.body.classList.contains('fit-contain'),
+      phase,
+      autoSchedule,
+      overridePhase,
+      quiet: isQuiet(),
+      sleepWindow: phaseOf(now()) === 'sleep',
+      testShiftMin: Math.round(testShiftMs / 60000),
+      effectiveVolume: effectiveVolume(),
+      baseVolume: baseVolume(),
+      musicUserOff,
+      clockFontSize: getComputedStyle(timeEl).fontSize,
       started,
       paused
     })
