@@ -179,7 +179,7 @@ with sync_playwright() as p:
         const regs = await navigator.serviceWorker.getRegistrations();
         return {keys, state: regs[0] && regs[0].active && regs[0].active.state}; }""")
     log("live sw: " + json.dumps(sw))
-    assert any("winter-studio-v6" in k for k in sw["keys"]), sw
+    assert any("winter-studio-v7" in k for k in sw["keys"]), sw
 
     errors[:] = [e for e in errors if "favicon" not in e]
     aborts = [e for e in errors if "/assets/audio/" in e and "ERR_ABORTED" in e]

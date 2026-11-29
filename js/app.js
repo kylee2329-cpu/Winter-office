@@ -42,6 +42,29 @@
     set(k, v) { try { localStorage.setItem('ws.' + k, JSON.stringify(v)); } catch (e) {} }
   };
 
+  /* A service-worker update reloads the page by itself (usually at night, when
+     nobody is looking). The frame mode and the listener's music choice have to
+     survive that reload — otherwise the start card comes back and the 07:30
+     wake-up is lost. */
+  started = store.get('framing', 0) === 1;
+  musicWanted = store.get('musicWanted', 0) === 1;
+  paused = store.get('paused', 0) === 1;
+
+  function rememberFrame(on) {
+    started = on;
+    store.set('framing', on ? 1 : 0);
+  }
+  function rememberMusic(on, userOff) {
+    musicWanted = !!on;
+    musicUserOff = !!userOff;
+    store.set('musicWanted', on ? 1 : 0);
+    store.set('musicOff', userOff ? 1 : 0);
+  }
+  function setPaused(v) {
+    paused = !!v;
+    store.set('paused', paused ? 1 : 0);
+  }
+
   function toast(msg, ms) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
@@ -113,7 +136,7 @@
   let phase = 'manual';             // phase actually on screen
   let overridePhase = null;         // a dark phase the listener stepped out of
   let morningTouched = false;       // the volume slider was moved by hand in morning
-  let musicUserOff = false;         // the listener switched the music off themselves
+  let musicUserOff = store.get('musicOff', 0) === 1;   // the listener chose silence
   let audioUnlocked = false;        // a play() has gone through, or a button was pressed
 
   function now() { return testShiftMs ? new Date(Date.now() + testShiftMs) : new Date(); }
@@ -162,7 +185,8 @@
 
     if (quiet) {
       if (scene && scene.running) scene.pause();
-      if (music && !music.audio.paused) music.pause();
+      // an in-flight play() may have slipped past pause(): stop it outright
+      if (music && (music.isOn || !music.audio.paused)) music.pause();
       if (musicWanted) {
         btnMusic.classList.add('off');
         btnMusic.setAttribute('aria-label', '음악 켜기');
@@ -188,6 +212,8 @@
   function announce(prev, next) {
     if (!started || paused) return;
     if (scene && !scene.running) playScene();
+    // autoSchedule is on (announce is only reached in that case), the listener
+    // has not asked for silence, and the frame is up: bring the music back.
     const wantMusic = !musicUserOff && (musicWanted || audioUnlocked);
     if (wantMusic) {
       startMusic();
@@ -218,7 +244,7 @@
     const raw = autoSchedule ? phaseOf(now()) : 'manual';
     overridePhase = raw;
     phase = 'manual';
-    paused = false;
+    setPaused(false);
     audioUnlocked = true;
     syncPhase();
     if (scene && !scene.running) playScene();
@@ -412,25 +438,59 @@
     return music;
   }
 
-  async function startMusic() {
+  /* A tap anywhere on the frame is the only chance to grant audio playback for
+     the rest of the session (iOS: per element; Android/Chrome: per page). Do it
+     whenever the listener presses a button, including the dark-phase ones — the
+     07:30 wake-up has no tap of its own to rely on. */
+  function unlockAudio() {
+    audioUnlocked = true;
     const m = ensureMusic();
     if (!m) return;
-    musicWanted = true;
-    musicUserOff = false;
+    try { m.unlock(); } catch (e) {}
+  }
+
+  let musicRetry = null;
+
+  function scheduleMusicRetry(delay, attempt) {
+    clearTimeout(musicRetry);
+    musicRetry = setTimeout(() => {
+      musicRetry = null;
+      if (paused || musicUserOff || isQuiet() || !started) return;
+      if (music && music.isOn) return;
+      startMusic(attempt + 1);
+    }, delay);
+  }
+
+  /* 3 s / 10 s later, in case the first attempt lost a race with the network or
+     with the browser's autoplay gate right after a wake-up */
+  async function startMusic(attempt) {
+    const m = ensureMusic();
+    if (!m) return false;
+    attempt = attempt || 0;
+    clearTimeout(musicRetry);
+    musicRetry = null;
+    rememberMusic(true, false);
     m.setVolume(effectiveVolume());          // the ramp must aim at the phase's level
     try { await m.start(); } catch (e) {
-      musicWanted = false;
-      toast('음악을 시작하지 못했어요 — 다시 한 번 눌러 주세요');
-      return;
+      // AbortError = a pause or a new src landed first: not a failure
+      if (e && e.name === 'AbortError') return false;
+      if (attempt < 2) {
+        scheduleMusicRetry(attempt === 0 ? 3000 : 10000, attempt);
+      } else {
+        toast('음악을 시작하지 못했어요 — 다시 한 번 눌러 주세요');
+      }
+      btnMusic.classList.add('off');
+      btnMusic.setAttribute('aria-label', '음악 켜기');
+      return false;
     }
     m.setVolume(effectiveVolume());
     btnMusic.classList.remove('off');
     btnMusic.setAttribute('aria-label', '음악 끄기');
+    return true;
   }
 
   function stopMusic() {
-    musicWanted = false;
-    musicUserOff = true;          // the listener asked for quiet: respect it at every boundary
+    rememberMusic(false, true);   // the listener asked for quiet: respect it at every boundary
     if (music) music.pause();
     btnMusic.classList.add('off');
     btnMusic.setAttribute('aria-label', '음악 켜기');
@@ -502,15 +562,15 @@
   // In a dark phase it is the way back to the studio — the schedule steps
   // aside until the next boundary.
   btnPlay.addEventListener('click', () => {
-    audioUnlocked = true;
+    unlockAudio();
     if (paused) {
-      paused = false;
+      setPaused(false);
       playScene();
       if (musicWanted && !musicUserOff) startMusic();
     } else if (isQuiet()) {
       overrideQuiet();
     } else {
-      paused = true;
+      setPaused(true);
       pauseScene();
       if (musicWanted) dipMusic();
     }
@@ -518,9 +578,9 @@
   });
 
   btnMusic.addEventListener('click', () => {
-    audioUnlocked = true;
-    if (!musicWanted) {
-      if (paused) { paused = false; playScene(); }   // asking for music revives the frame
+    unlockAudio();
+    if (!(music && music.isOn)) {
+      if (paused) { setPaused(false); playScene(); }   // asking for music revives the frame
       if (isQuiet() && !overridePhase) overrideQuiet();
       else startMusic();
     } else {
@@ -535,7 +595,7 @@
     if (phase === 'morning') morningTouched = true;   // a hand on the slider wins over the boost
     applyVolume();
     if (!musicWanted && v > 0 && !paused) {
-      audioUnlocked = true;
+      unlockAudio();
       if (isQuiet()) overrideQuiet(); else startMusic();
     }
     showUI();
@@ -575,9 +635,9 @@
 
   document.getElementById('btnStart').addEventListener('click', async (e) => {
     e.stopPropagation();
-    started = true;
-    paused = false;
-    audioUnlocked = true;
+    rememberFrame(true);
+    setPaused(false);
+    unlockAudio();
     document.body.classList.add('framing');
     startEl.classList.add('hidden');
     document.body.classList.remove('intro');
@@ -591,10 +651,10 @@
 
   document.getElementById('btnSkip').addEventListener('click', (e) => {
     e.stopPropagation();
-    started = true;
-    paused = false;
-    audioUnlocked = true;
-    musicUserOff = true;              // "음악 없이" — the schedule leaves it off too
+    rememberFrame(true);
+    setPaused(false);
+    unlockAudio();
+    rememberMusic(false, true);   // "음악 없이" — the schedule leaves it off too
     document.body.classList.add('framing');
     startEl.classList.add('hidden');
     document.body.classList.remove('intro');
@@ -608,9 +668,10 @@
   /* dark phases: keep the curtain (and fullscreen), no studio, no music */
   btnQuiet.addEventListener('click', (e) => {
     e.stopPropagation();
-    started = true;
-    paused = false;
-    audioUnlocked = true;
+    rememberFrame(true);
+    setPaused(false);
+    unlockAudio();                // so the 07:30 / 22:00 wake-up is allowed to play
+    rememberMusic(true, false);  // the wake-up comes with music; the dark phase stays silent
     document.body.classList.add('framing');
     startEl.classList.add('hidden');
     document.body.classList.remove('intro');
@@ -622,7 +683,8 @@
   /* dark phases: step out of the table right now */
   btnQuietPlay.addEventListener('click', (e) => {
     e.stopPropagation();
-    started = true;
+    rememberFrame(true);
+    unlockAudio();
     document.body.classList.add('framing');
     startEl.classList.add('hidden');
     document.body.classList.remove('intro');
@@ -643,7 +705,7 @@
       keepAwake();
       if (!paused && !isQuiet()) {
         playScene();
-        if (musicWanted && music && music.audio.paused) music.start().catch(() => {});
+        if (!musicUserOff && (musicWanted || audioUnlocked) && !(music && music.isOn)) startMusic();
       }
     }
   });
@@ -654,8 +716,18 @@
   setFit(store.get('fit', 'cover') === 'contain');
   const volPref = store.get('volume', 62);
   volEl.value = String(volPref);
+  if (started) {                 // came back from a reload: the frame stays up
+    document.body.classList.add('framing');
+    startEl.classList.add('hidden');
+    document.body.classList.remove('intro');
+  }
   ensureScene();                 // the picture is alive before the first tap
   applyPhase(true);              // ...and falls dark at once if this is a dark phase
+  // a reload in a bright phase puts the studio and the music back on by itself
+  if (started && !paused && !isQuiet()) {
+    playScene();
+    if (!musicUserOff && (musicWanted || audioUnlocked)) startMusic();
+  }
   // the curtain was painted before the first frame; let later changes ease again
   setTimeout(() => document.body.classList.remove('sleep-instant'), 1400);
 

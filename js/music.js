@@ -108,6 +108,8 @@
     let rampTimer = null;
     let watchTimer = null;
     let prefetched = '';
+    let loadGen = 0;                  // bumped by every load: a stale play() is ignored
+    let unlocking = false;             // a gesture-unlock play is in flight
 
     function notifyTrack() {
       const t = tracks[index];
@@ -149,6 +151,16 @@
       fading = false;
     }
 
+    /* The schedule asked for silence while an el.play() promise was still in
+       flight. That promise can resolve afterwards — seconds later on a slow
+       network — and the element would then be playing with `enabled` false.
+       Whatever the ramp says, stop it right where it landed. */
+    function holdQuiet() {
+      stopRamp();
+      try { el.pause(); } catch (e) {}
+      el.volume = 0;
+    }
+
     /* ---------------- loading ---------------- */
     function prefetchNext() {
       const next = tracks[(index + 1) % tracks.length];
@@ -161,6 +173,7 @@
     function loadTrack(i, offset, afterStart) {
       index = i;
       armed = true;
+      const gen = ++loadGen;
       el.src = tracks[i].src;
       el.volume = 0;
       el.load();
@@ -173,6 +186,8 @@
       }
       prefetchNext();
       return el.play().then(function () {
+        if (gen !== loadGen) return;          // a newer track took the element
+        if (!enabled) { holdQuiet(); return; } // paused while this was loading
         if (typeof afterStart === 'function') afterStart();
       });
     }
@@ -187,6 +202,7 @@
         prefetchNext();
         startWatch();
         return el.play().then(function () {
+          if (!enabled) { holdQuiet(); return; }
           rampTo(gainOf(volume), FADE_IN * 0.6);
         });
       }
@@ -245,6 +261,7 @@
       const i = (index + 1) % tracks.length;
       index = i;
       armed = true;
+      const gen = ++loadGen;
       try { el.pause(); } catch (e) {}
       el.src = tracks[i].src;
       el.volume = 0;
@@ -252,12 +269,16 @@
       prefetchNext();
       el.play().then(function () {
         switching = false;
-        if (enabled) {
-          rampTo(gainOf(volume), FADE_IN);
-          notifyTrack();
-        }
+        if (gen !== loadGen) return;
+        if (!enabled) { holdQuiet(); return; }   // the room went quiet mid-load
+        rampTo(gainOf(volume), FADE_IN);
+        notifyTrack();
       }).catch(function (err) {
         switching = false;
+        if (err && err.name === 'AbortError') {  // pause()/new src cancelled it
+          if (!enabled) holdQuiet();
+          return;
+        }
         reportError(err);
         if (enabled) setTimeout(startNext, 1500);
       });
@@ -292,10 +313,30 @@
       }
     }, { passive: true });
 
-    /* iOS/Safari lets play() through only after a gesture touched the element */
+    /* A tap is the only moment a browser lets audio start (iOS especially: the
+       permission sticks to the element, and later programmatic play() calls —
+       the 07:30 wake-up — are refused without it). Nothing may be heard while
+       unlocking, so the element is played at zero volume and stopped at once. */
     function unlock() {
+      if (enabled || unlocking) return;
+      unlocking = true;
+      if (!armed) {                       // a src is needed for play() to be allowed
+        el.src = tracks[index].src;
+        try { el.load(); } catch (e) {}
+      }
+      el.volume = 0;
+      let guard = null;
+      const settle = function () {
+        unlocking = false;
+        if (guard) { clearTimeout(guard); guard = null; }
+        if (enabled) return;             // a real start took over: its ramp owns the volume
+        try { el.pause(); } catch (e) {}
+        el.volume = 0;
+      };
+      guard = setTimeout(settle, 2000);   // a play() that never settles must not lock us out
       const p = el.play();
-      if (p && p.then) p.then(function () { if (!enabled) { try { el.pause(); } catch (e) {} } }).catch(function () {});
+      if (p && p.then) p.then(settle).catch(settle);
+      else settle();
     }
 
     return {
