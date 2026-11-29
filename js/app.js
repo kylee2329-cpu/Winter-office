@@ -523,6 +523,16 @@
     if (visible) hideUI(); else showUI();
   }, true);
 
+  /* A tap is also the way out when the browser refused the automatic start
+     (autoplay policy right after a reload). Only when the music is genuinely
+     wanted and not playing — never against 일시정지 / "음악 없이". */
+  document.addEventListener('pointerdown', () => {
+    if (!started || paused || musicUserOff || isQuiet()) return;
+    if (music && music.isOn) return;
+    if (!musicWanted && !audioUnlocked) return;
+    startMusic();
+  }, true);
+
   document.addEventListener('mousemove', () => {
     if (startEl && !startEl.classList.contains('hidden')) return;
     if (!window.matchMedia('(hover: hover)').matches) return;
