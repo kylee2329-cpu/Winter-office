@@ -1,10 +1,11 @@
 /* Winter Studio — service worker
    The app shell is cached so the frame opens instantly.
-   studio.mp4 (45 MB, Range requests) is always passed straight through
-   to the network: caching it would fight the browser's own byte-range
-   handling and eat bandwidth on every update.
+   studio.mp4 (45 MB) and the audio playlist (MP3, byte ranges) are
+   always passed straight through to the network: caching them would
+   fight the browser's own Range handling and eat bandwidth on every
+   update.
 */
-const VERSION = 'winter-studio-v1';
+const VERSION = 'winter-studio-v2';
 const SHELL = [
   './',
   './index.html',
@@ -40,8 +41,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // never intercept the video: byte-range playback must hit the network
-  if (/\.mp4$/i.test(url.pathname) || req.headers.get('range')) return;
+  // never intercept video or audio: byte-range playback must hit the network
+  if (/\.(mp4|webm|mp3|m4a|ogg|oga|opus)$/i.test(url.pathname)) return;
+  if (req.headers.get('range')) return;
 
   // navigations: network first, fall back to the cached shell
   if (req.mode === 'navigate') {

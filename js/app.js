@@ -117,7 +117,10 @@
   function ensureMusic() {
     if (music) return music;
     if (!window.MusicEngine) return null;
-    music = window.MusicEngine.create({ volume: Number(volEl.value) / 100 });
+    music = window.MusicEngine.create({
+      volume: Number(volEl.value) / 100,
+      onTrack: (t) => { if (musicWanted) toast('♪ ' + t.title + ' · ' + t.artist, 3200); }
+    });
     return music;
   }
 
@@ -125,7 +128,11 @@
     const m = ensureMusic();
     if (!m) return;
     musicWanted = true;
-    try { await m.start(); } catch (e) { toast('음악을 시작하지 못했어요'); return; }
+    try { await m.start(); } catch (e) {
+      musicWanted = false;
+      toast('음악을 시작하지 못했어요 — 다시 한 번 눌러 주세요');
+      return;
+    }
     m.setVolume(Number(volEl.value) / 100);
     btnMusic.classList.remove('off');
     btnMusic.setAttribute('aria-label', '음악 끄기');
@@ -258,8 +265,8 @@
       keepAwake();
       playVideo();
       guardLoop();
-      if (musicWanted && music && music.ctx.state === 'suspended') {
-        music.ctx.resume().catch(() => {});
+      if (musicWanted && music && music.audio.paused) {
+        music.start().catch(() => {});
       }
     }
   });
@@ -290,6 +297,7 @@
     seekStart: seekToStart,
     startMusic,
     stopMusic,
+    nextTrack: () => { if (music) music.next(); },
     showUI,
     hideUI,
     setClock,
@@ -300,9 +308,16 @@
       ended: vid.ended,
       readyState: vid.readyState,
       musicOn: !!(music && music.isOn),
-      audioState: music ? music.ctx.state : null,
-      audioPos: music ? music.position : 0,
-      notes: music ? music.notes.length : 0,
+      audioPaused: music ? music.audio.paused : null,
+      audioTime: music ? music.audio.currentTime : 0,
+      audioDuration: music ? music.duration : 0,
+      audioReadyState: music ? music.audio.readyState : 0,
+      audioError: music && music.audio.error ? music.audio.error.code : null,
+      audioVolume: music ? music.audio.volume : 0,
+      audioSrc: music ? music.audio.currentSrc : null,
+      trackIndex: music ? music.current.index : null,
+      trackTitle: music ? music.current.title : null,
+      trackArtist: music ? music.current.artist : null,
       hudVisible: document.body.classList.contains('ui-visible'),
       clockVisible: clockEl.classList.contains('on'),
       contain: document.body.classList.contains('fit-contain'),

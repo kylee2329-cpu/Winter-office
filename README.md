@@ -3,9 +3,9 @@
 눈 내리는 S SEOUL 겨울 스튜디오 영상을 안드로이드 패드 탁상용 디지털 액자로 돌리는 PWA입니다.
 
 - **영상**: `assets/studio.mp4` (1920×1080, 30fps, 2분 25초) — 앞뒤 검정 페이드를 건너뛰고 2.0s ↔ 141.5s 구간만 무한 반복해서 끊김·깜빡임 없이 이어집니다.
-- **음악**: Web Audio API로 실시간 연주되는 재즈 피아노. Cmaj9 · Fmaj9 · Dm9 · G13sus4 · Am9 · Em7 · Bbmaj7 · Ebmaj7 보이싱 위에 A–A′–B–C–A″–D 6개 섹션(52마디, 약 2분 32초)이 돌아가고, 매 사이클 멜로디·아르페지오가 달라집니다. 로우패스·노이즈·비닐 잡음 없이 맑은 배음과 부드러운 스테레오 리버브만 사용합니다.
+- **음악**: 실제 연주자가 녹음한 현악 플레이리스트 4곡을 `<audio>` 플레이리스트로 무한 반복합니다. 비발디〈겨울〉라르고(현악 앙상블) → 바흐〈G선상의 아리아〉(미 공군 현악대) → 생상스〈백조〉(첼로) → 바흐 무반주 첼로 모음곡 1번 프렐류드(첼로). 네 곡 모두 퍼블릭 도메인/CC 음원이고 −20 LUFS로 음량을 맞췄으며, 곡이 바뀔 때 2.6초 페이드아웃 → 2.2초 페이드인으로 부드럽게 넘어갑니다. 출처·라이선스는 `assets/audio/CREDITS.md`.
 - **액자 UX**: 화면 꽉 채우기(object-fit: cover) / 비율 유지 토글, 전체화면, 시계, 화면 꺼짐 방지(Wake Lock), 터치 시 4초만 나타나는 플로팅 컨트롤.
-- **PWA**: `manifest.webmanifest` + `sw.js`(앱 셸만 캐시, 영상은 Range 요청 패스스루).
+- **PWA**: `manifest.webmanifest` + `sw.js`(앱 셸만 캐시, 영상·음원은 Range 요청 패스스루).
 
 ## 쓰는 법
 
@@ -20,10 +20,11 @@
 
 ```
 index.html            액자 화면 (영상 루프 · 시계 · HUD · 시작 오버레이)
-js/music.js           재즈 피아노 엔진 (작곡 · 신디시스 · 리버브)
+js/music.js           현악 플레이리스트 엔진 (audio 태그 · 페이드 전환 · 프리페치)
 js/app.js             UI · Wake Lock · 전체화면 · 서비스워커 등록
+assets/audio/         연주 MP3 4곡 (+ CREDITS.md 출처·라이선스, build_audio.py 변환 스크립트)
 assets/studio.mp4     원본 영상 (45 MB)
 assets/poster.jpg     첫 프레임 포스터/배경
 manifest.webmanifest  PWA 매니페스트
-sw.js                 서비스워커
+sw.js                 서비스워커 (winter-studio-v2)
 ```
