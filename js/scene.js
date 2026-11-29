@@ -41,7 +41,7 @@
   const EMBER = { x0: 0.014, x1: 0.062, y0: 0.545, y1: 0.660 };
 
   const SNOW_TOTAL = 600;      // visible flakes (3 depth layers)
-  const LAYER_MIX = [0.45, 0.37, 0.18];
+  const LAYER_MIX = [0.34, 0.47, 0.19];
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -175,7 +175,7 @@
         sway: [rand(0.6, 1.6), rand(1.2, 3.0), rand(2.0, 5.0)][layer],
         freq: [rand(0.5, 1.1), rand(0.35, 0.9), rand(0.25, 0.7)][layer],
         phase: rand(0, Math.PI * 2),
-        alpha: [rand(0.34, 0.56), rand(0.60, 0.86), rand(0.16, 0.30)][layer],
+        alpha: [rand(0.38, 0.60), rand(0.62, 0.90), rand(0.16, 0.30)][layer],
         spin: rand(-0.8, 0.8)
       };
       f.rBase = f.r;
@@ -207,7 +207,7 @@
       f.x = x;
       f.y = y;
       f.phase = rand(0, Math.PI * 2);
-      f.alpha = [rand(0.34, 0.56), rand(0.60, 0.86), rand(0.16, 0.30)][f.layer];
+      f.alpha = [rand(0.38, 0.60), rand(0.62, 0.90), rand(0.16, 0.30)][f.layer];
     }
 
     /* ---------------- wind ---------------- */
