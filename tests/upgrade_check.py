@@ -43,8 +43,10 @@ def overlay_new_tree():
     for name in ('index.html', 'sw.js', 'manifest.webmanifest', 'README.md'):
         subprocess.run(['cp', os.path.join(REPO, name), os.path.join(OLD, name)], check=True)
     os.makedirs(os.path.join(OLD, 'js'), exist_ok=True)
-    for name in ('music.js', 'app.js'):
+    for name in ('music.js', 'app.js', 'scene.js'):
         subprocess.run(['cp', os.path.join(REPO, 'js', name), os.path.join(OLD, 'js', name)], check=True)
+    subprocess.run(['cp', os.path.join(REPO, 'assets', 'window-mask.png'),
+                    os.path.join(OLD, 'assets', 'window-mask.png')], check=True)
     subprocess.run(['cp', '-r', os.path.join(REPO, 'assets', 'audio'), os.path.join(OLD, 'assets')], check=True)
 
 
@@ -96,7 +98,10 @@ with rangeserver.server(root=OLD, port=PORT) as base:
                     first: window.MusicEngine && window.MusicEngine.TRACKS ? window.MusicEngine.TRACKS[0].src : null};
         }""")
         print('after update, next load:', json.dumps(new))
-        assert any('v3' in k for k in new['keys']), new
+        pg.wait_for_function("window.__frame.state().sceneMask === true", timeout=15000)
+        print('snow mask live after upgrade:', pg.evaluate(
+            "() => ({flakes: window.__frame.state().sceneFlakes, mask: window.__frame.state().sceneMask})"))
+        assert any('v4' in k for k in new['keys']), new
         assert not any('v1' in k for k in new['keys']), new
         assert new['tracks'] == 4, new
         assert new['synth'] is False, new
