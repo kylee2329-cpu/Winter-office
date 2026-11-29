@@ -1,0 +1,4 @@
+# local QA artifacts
+shots/
+tests/__pycache__/
+*.wav
