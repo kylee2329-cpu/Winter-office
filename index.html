@@ -370,6 +370,19 @@
   }
   #btnQuietPlay:hover { color: rgba(248, 243, 236, .55); }
 
+  /* the away card is read in a lit room, so a touch more contrast than the
+     3 a.m. card (which stays deliberately faint) */
+  body.away #start h1 { color: rgba(214, 205, 192, .70); }
+  body.away #start .kicker { color: rgba(255, 255, 255, .30); }
+  body.away #start .quiet .q-label { color: rgba(236, 227, 214, .62); }
+  body.away #start .quiet .q-desc { color: rgba(240, 233, 224, .56); }
+  body.away #btnQuiet {
+    color: rgba(244, 238, 230, .82);
+    border-color: rgba(240, 230, 216, .30);
+    background: rgba(255, 255, 255, .035);
+  }
+  body.away #btnQuietPlay { color: rgba(240, 231, 219, .48); }
+
   /* ---------------- toast ---------------- */
   #toast {
     position: fixed; z-index: 6; left: 50%; top: max(22px, 3.4vh);
