@@ -80,7 +80,7 @@ with rangeserver.server(root=OLD, port=PORT) as base:
         for _ in range(20):
             st = pg.evaluate("""async () => { const r = await navigator.serviceWorker.getRegistration();
                 return {active: r && r.active && r.active.state, keys: await caches.keys()}; }""")
-            if st['active'] == 'activated' and any('v2' in k for k in st['keys']):
+            if st['active'] == 'activated' and not any('v1' in k for k in st['keys']):
                 break
             pg.wait_for_timeout(700)
         print('after update, first reload:', json.dumps(st))
@@ -96,7 +96,7 @@ with rangeserver.server(root=OLD, port=PORT) as base:
                     first: window.MusicEngine && window.MusicEngine.TRACKS ? window.MusicEngine.TRACKS[0].src : null};
         }""")
         print('after update, next load:', json.dumps(new))
-        assert any('v2' in k for k in new['keys']), new
+        assert any('v3' in k for k in new['keys']), new
         assert not any('v1' in k for k in new['keys']), new
         assert new['tracks'] == 4, new
         assert new['synth'] is False, new

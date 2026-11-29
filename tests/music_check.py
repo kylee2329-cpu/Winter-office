@@ -7,7 +7,7 @@ import json, os, sys, time
 
 sys.path.insert(0, '/workspace/tools')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import harness, rangeserver
+import harness, rangeserver, imgprobe
 harness.page_env()
 from playwright.sync_api import sync_playwright
 
@@ -157,24 +157,10 @@ with rangeserver.server(root=APP, port=PORT) as base:
         assert abs(s4["stageW"] / s4["stageH"] - 1672 / 941) < 0.01, (s4["stageW"], s4["stageH"])
 
         # canvas really paints: snow in the windows, nothing on the desk
-        px = pg.evaluate("""() => {
-            const c = document.getElementById('scene');
-            const g = c.getContext('2d');
-            const W = c.width, H = c.height;
-            const count = (x0, y0, x1, y1) => {
-                const d = g.getImageData(Math.round(x0*W), Math.round(y0*H),
-                                         Math.max(1,Math.round((x1-x0)*W)), Math.max(1,Math.round((y1-y0)*H))).data;
-                let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 6) n++;
-                return n;
-            };
-            return {window: count(0.86, 0.10, 1.0, 0.45), desk: count(0.62, 0.80, 0.95, 0.97),
-                    mug: count(0.455, 0.60, 0.515, 0.755), fire: count(0.012, 0.53, 0.09, 0.67),
-                    sofa: count(0.28, 0.58, 0.40, 0.72)};
-        }""")
+        px = imgprobe.measure(pg)
         log("canvas alpha pixels: " + json.dumps(px))
-        assert px["window"] > 20, px
-        assert px["desk"] == 0, px
-        assert px["sofa"] == 0, px
+        assert px["window"] > 20 and px["front"] > 5 and px["skylight"] > 0, px
+        assert px["desk"] == 0 and px["sofa"] == 0, px
         assert px["mug"] > 0, px
         assert px["fire"] > 0, px
 
