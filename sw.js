@@ -59,6 +59,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // code: always try the network first (a new js/music.js shows up on the next
+  // load even without a cache-version bump), fall back to the cached copy offline
+  if (/\/js\//.test(url.pathname)) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((hit) => hit || new Response('', { status: 504 })))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(req).then((hit) => {
       if (hit) return hit;

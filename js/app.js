@@ -282,9 +282,28 @@
     document.body.classList.remove('intro');
   }
 
-  // service worker (app shell only; the 45 MB video always streams through)
+  // service worker (app shell only; the 45 MB video and the audio playlist always stream)
   const localDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || localDev)) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let pendingReload = false;
+
+    // a pad that is already open picks the new build up without being watched:
+    // reload only while the screen is off / the app is in the background
+    function applyUpdate() {
+      if (document.visibilityState === 'hidden') { location.reload(); return; }
+      pendingReload = true;
+    }
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;   // first install: nothing stale to replace
+      applyUpdate();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (pendingReload && document.visibilityState === 'hidden') location.reload();
+    });
+
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     });
