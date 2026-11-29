@@ -9,7 +9,7 @@ Checks, on https://kylee2329-cpu.github.io/Winter-office/ :
   5. HUD still auto-hides after 4 s; the 16:9 stage, the still picture and the
      canvas animations (snow in the windows only, steam, fire) are alive
   5b. the play button stops and restarts picture + music together
-  6. service worker is winter-studio-v3 and audio is not intercepted
+  6. service worker is winter-studio-v4 and audio is not intercepted
   7. zero console errors / page errors / failed requests
 """
 import json, os, sys, time
@@ -205,7 +205,7 @@ with sync_playwright() as p:
                 caches: keys, cached};
     }""")
     log("sw: " + json.dumps(sw))
-    assert any("winter-studio-v3" in k for k in sw["caches"]), sw
+    assert any("winter-studio-v4" in k for k in sw["caches"]), sw
     assert not any("/assets/audio/" in c for c in sw["cached"]), sw
     log("audio responses seen: " + json.dumps(audio_reqs[-8:]))
 

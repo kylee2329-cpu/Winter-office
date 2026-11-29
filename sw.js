@@ -4,12 +4,13 @@
    through to the network: caching it would fight the browser's own
    Range handling and eat bandwidth on every update.
 */
-const VERSION = 'winter-studio-v3';
+const VERSION = 'winter-studio-v4';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/studio.jpg',
+  './assets/window-mask.png',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/apple-touch-icon.png',

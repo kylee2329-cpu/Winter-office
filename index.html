@@ -78,33 +78,49 @@
   }
   body.ui-visible #vignette { opacity: .72; }
 
-  /* ---------------- clock ---------------- */
+  /* ---------------- time + weather widget (top left) ---------------- */
   #clock {
     position: fixed; z-index: 3;
-    right: max(28px, 4.2vw); bottom: max(26px, 4.4vh);
-    text-align: right;
+    top: max(22px, calc(env(safe-area-inset-top, 0px) + 18px));
+    left: max(24px, 2.6vw);
+    padding: 13px 19px 12px;
+    border-radius: 17px;
+    background: linear-gradient(158deg, rgba(20, 23, 30, .34), rgba(9, 11, 15, .20));
+    border: 1px solid rgba(255, 255, 255, .10);
+    -webkit-backdrop-filter: blur(16px) saturate(1.15);
+    backdrop-filter: blur(16px) saturate(1.15);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, .30), inset 0 1px 0 rgba(255, 255, 255, .06);
     pointer-events: none;
-    opacity: 0; transform: translateY(10px);
+    opacity: 0; transform: translateY(-9px);
     transition: opacity .8s var(--ease), transform .8s var(--ease);
-    text-shadow: 0 2px 30px rgba(0, 0, 0, .72), 0 2px 8px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .5);
   }
   #clock.on { opacity: 1; transform: none; }
   #clock .t {
     font-family: Georgia, "Times New Roman", "Noto Serif KR", serif;
     font-variant-numeric: tabular-nums;
     font-weight: 400;
-    font-size: clamp(34px, 5.6vw, 88px);
-    letter-spacing: .045em;
+    font-size: clamp(27px, 3.2vw, 41px);
+    letter-spacing: .06em;
     line-height: 1;
+    color: rgba(255, 249, 240, .96);
+    text-shadow: 0 2px 26px rgba(0, 0, 0, .55), 0 1px 3px rgba(0, 0, 0, .45);
   }
-  #clock .d {
-    margin-top: .6em;
-    font-size: clamp(10px, 1.05vw, 15px);
-    letter-spacing: .28em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, .74);
-    font-weight: 500;
+  #clock .row {
+    margin-top: 8px;
+    display: flex; align-items: center; gap: 6px;
+    font-size: clamp(10.5px, .95vw, 12.5px);
+    letter-spacing: .09em;
+    color: rgba(255, 255, 255, .70);
+    text-shadow: 0 1px 12px rgba(0, 0, 0, .6);
+    white-space: nowrap;
   }
+  #clock .d { font-weight: 500; letter-spacing: .12em; }
+  #clock .wx { width: 15px; height: 15px; flex: 0 0 15px; opacity: .92; margin-right: 1px; }
+  #clock .sep { opacity: .34; }
+  #clock .sep2 { opacity: .34; margin: 0 1px; }
+  #clock .temp { color: rgba(255, 249, 240, .92); font-variant-numeric: tabular-nums; }
+  #clock .cond { color: rgba(255, 255, 255, .74); }
+  #clock.no-wx [data-wx] { display: none; }
 
   /* ---------------- HUD ---------------- */
   #hud {
@@ -250,11 +266,10 @@
     #hud .ctl { width: 42px; height: 42px; flex-basis: 42px; }
     #hud .ctl svg { width: 17px; height: 17px; }
     #vol { width: 62px; }
-    #clock { right: 18px; bottom: 96px; }
-    #clock .d { letter-spacing: .24em; }
+    #clock { top: max(14px, calc(env(safe-area-inset-top, 0px) + 10px)); left: 14px; padding: 10px 14px 9px; }
   }
   @media (orientation: portrait) and (max-width: 620px) {
-    #clock .t { font-size: 40px; }
+    #clock .t { font-size: 30px; }
   }
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -272,9 +287,16 @@
   </div>
   <div id="vignette" aria-hidden="true"></div>
 
-  <div id="clock" class="on" aria-live="off">
+  <div id="clock" class="on no-wx" aria-live="off">
     <div class="t">--:--</div>
-    <div class="d"></div>
+    <div class="row">
+      <svg class="wx" viewBox="0 0 24 24" aria-hidden="true"></svg>
+      <span class="d"></span>
+      <span class="sep" data-wx>&middot;</span>
+      <span class="loc" data-wx>광교</span>
+      <span class="temp" data-wx></span>
+      <span class="cond" data-wx></span>
+    </div>
   </div>
 
   <div id="hud" role="toolbar" aria-label="액자 조작">
@@ -286,7 +308,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 17.2V6.8l8.8-2.1v10.2"/><circle cx="6.9" cy="17.4" r="2.6" fill="currentColor" stroke="none"/><circle cx="16.3" cy="14.9" r="2.6" fill="currentColor" stroke="none"/></svg>
     </button>
     <span class="vol"><input id="vol" type="range" min="0" max="100" value="62" aria-label="음악 볼륨"></span>
-    <button id="btnClock" class="ctl" type="button" aria-label="시계 숨기기" title="시계 표시">
+    <button id="btnClock" class="ctl" type="button" aria-label="시간·날씨 숨기기" title="시간·날씨 표시">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.1"/><path d="M12 7.4V12l3.1 1.9"/></svg>
     </button>
     <button id="btnFit" class="ctl" type="button" aria-label="화면 맞춤 전환" title="꽉 채우기/비율 유지">

@@ -78,17 +78,129 @@
     const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
     timeEl.textContent = hh + ':' + mm;
-    dateEl.textContent = d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+    dateEl.textContent = d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })
+      .replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
   }
   paintClock();
   setInterval(paintClock, 1000 * 10);
   // keep the minute hand honest even when timers are throttled
   setInterval(paintClock, 1000 * 20);
 
+  /* ---------------- weather (Open-Meteo, no key, 광교) ---------------- */
+  const wxIconEl = clockEl.querySelector('.wx');
+  const wxTempEl = clockEl.querySelector('.temp');
+  const wxCondEl = clockEl.querySelector('.cond');
+
+  const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=37.291&longitude=127.046' +
+                 '&current=temperature_2m,weather_code&timezone=Asia%2FSeoul';
+
+  const CLOUD = '<path d="M7.4 17.6h9.2a3.55 3.55 0 0 0 .35-7.08 5.05 5.05 0 0 0-9.6-1.35A3.62 3.62 0 0 0 7.4 17.6z"/>';
+  const WX_KINDS = {
+    clear: {
+      label: '맑음',
+      icon: '<circle cx="12" cy="12" r="4.05" fill="currentColor" stroke="none"/>' +
+            '<g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">' +
+            '<path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5l1.5 1.5M17 17l1.5 1.5M18.5 5.5L17 7M7 17l-1.5 1.5"/></g>'
+    },
+    mostly: {
+      label: '대체로 맑음',
+      icon: '<circle cx="9.2" cy="9.2" r="3.3" fill="currentColor" stroke="none"/>' +
+            '<g stroke="currentColor" stroke-width="1.45" stroke-linecap="round">' +
+            '<path d="M9.2 2.6v1.6M2.6 9.2h1.6M4.5 4.5l1.15 1.15M13.9 4.5l-1.15 1.15M4.5 13.9l1.15-1.15"/></g>' +
+            '<path d="M10.2 19.2h7.6a3.05 3.05 0 0 0 .3-6.08 4.35 4.35 0 0 0-8.27-1.16 3.1 3.1 0 0 0 .37 7.24z" fill="rgba(14,17,22,.55)" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'
+    },
+    partly: {
+      label: '구름 조금',
+      icon: '<circle cx="8.8" cy="8.8" r="3.1" fill="currentColor" stroke="none"/>' +
+            '<g stroke="currentColor" stroke-width="1.45" stroke-linecap="round"><path d="M8.8 2.5v1.5M2.5 8.8h1.5M4.3 4.3l1.1 1.1M13.3 4.3l-1.1 1.1"/></g>' +
+            '<path d="M9.6 19.4h8a3.2 3.2 0 0 0 .32-6.38 4.6 4.6 0 0 0-8.72-1.22 3.28 3.28 0 0 0 .4 7.6z" fill="rgba(14,17,22,.55)" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'
+    },
+    cloudy: { label: '흐림', icon: '<g stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">' + CLOUD + '</g>' },
+    fog: {
+      label: '안개',
+      icon: '<g stroke="currentColor" stroke-width="1.6" stroke-linecap="round">' +
+            '<path d="M4 8.4h16M6.2 12.1h13.4M3.4 15.8h13.8M7.4 19.4h9.6"/></g>'
+    },
+    drizzle: {
+      label: '이슬비',
+      icon: '<g stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">' + CLOUD + '</g>' +
+            '<g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M9.4 19.1v1.3M13.1 19.1v1.3M16.6 19.1v1.3"/></g>'
+    },
+    rain: {
+      label: '비',
+      icon: '<g stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">' + CLOUD + '</g>' +
+            '<g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8.8 19l-.9 2.6M12.5 19l-.9 2.6M16.2 19l-.9 2.6"/></g>'
+    },
+    snow: {
+      label: '눈',
+      icon: '<g stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">' + CLOUD + '</g>' +
+            '<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round">' +
+            '<path d="M8.5 19.3v3M7.2 20.1l2.6 1.4M9.8 20.1l-2.6 1.4"/>' +
+            '<path d="M15.6 19.3v3M14.3 20.1l2.6 1.4M16.9 20.1l-2.6 1.4"/></g>'
+    },
+    showers: {
+      label: '소나기',
+      icon: '<g stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">' + CLOUD + '</g>' +
+            '<g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8.8 19l-.9 2.4M12.5 19l-.9 2.4M16.2 19l-.9 2.4"/></g>'
+    },
+    thunder: {
+      label: '뇌우',
+      icon: '<g stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">' + CLOUD + '</g>' +
+            '<path d="M12.6 17.6l-2.3 3.5h2.1l-.7 2.4 3.1-3.9h-2.1l.9-2z" fill="currentColor" stroke="none"/>'
+    }
+  };
+
+  function wxKind(code) {
+    if (code === 0) return 'clear';
+    if (code === 1) return 'mostly';
+    if (code === 2) return 'partly';
+    if (code === 3) return 'cloudy';
+    if (code === 45 || code === 48) return 'fog';
+    if (code >= 51 && code <= 57) return 'drizzle';
+    if (code >= 61 && code <= 67) return 'rain';
+    if (code >= 71 && code <= 77) return 'snow';
+    if (code >= 80 && code <= 82) return 'showers';
+    if (code === 85 || code === 86) return 'snow';
+    if (code >= 95) return 'thunder';
+    return 'cloudy';
+  }
+
+  let wxAt = 0;
+  let wxBusy = false;
+
+  async function refreshWeather() {
+    if (wxBusy) return;
+    wxBusy = true;
+    try {
+      const res = await fetch(WX_URL, { cache: 'no-store' });
+      if (!res.ok) throw new Error('http ' + res.status);
+      const data = await res.json();
+      const cur = data && data.current;
+      if (!cur || typeof cur.temperature_2m !== 'number') throw new Error('no data');
+      const kind = WX_KINDS[wxKind(Number(cur.weather_code))] || WX_KINDS.cloudy;
+      wxTempEl.textContent = Math.round(cur.temperature_2m) + '°';
+      wxCondEl.textContent = kind.label;
+      wxIconEl.innerHTML = kind.icon;
+      clockEl.classList.remove('no-wx');
+      wxAt = Date.now();
+    } catch (e) {
+      // offline or blocked: keep the time and date, quietly drop the weather
+      clockEl.classList.add('no-wx');
+    } finally {
+      wxBusy = false;
+    }
+  }
+
+  refreshWeather();
+  setInterval(refreshWeather, 15 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - wxAt > 15 * 60 * 1000) refreshWeather();
+  });
+
   function setClock(on) {
     clockEl.classList.toggle('on', on);
     btnClock.classList.toggle('off', !on);
-    btnClock.setAttribute('aria-label', on ? '시계 숨기기' : '시계 표시');
+    btnClock.setAttribute('aria-label', on ? '시간·날씨 숨기기' : '시간·날씨 표시');
     store.set('clock', on);
   }
 
@@ -355,6 +467,11 @@
       trackArtist: music ? music.current.artist : null,
       hudVisible: document.body.classList.contains('ui-visible'),
       clockVisible: clockEl.classList.contains('on'),
+      wxVisible: !clockEl.classList.contains('no-wx'),
+      wxTemp: wxTempEl.textContent,
+      wxCond: wxCondEl.textContent,
+      sceneMask: !!(scene && scene.maskReady),
+      sceneFlakes: scene ? scene.flakes : 0,
       contain: document.body.classList.contains('fit-contain'),
       started,
       paused
