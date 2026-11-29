@@ -1,11 +1,17 @@
 /* =============================================================
    Winter Studio — string playlist engine (HTMLAudioElement)
    -------------------------------------------------------------
-   Four recordings by real players, public-domain / Creative Commons:
+   Ten recordings by real players, public-domain / Creative Commons:
      · Vivaldi — Winter, II. Largo ....... The Modena Chamber Orchestra
      · Bach — Air on the G String ........ United States Air Force Strings
      · Saint-Saëns — Le Cygne ............ Matilda Colliard, cello
      · Bach — Cello Suite No. 1 Prelude .. John Michel, cello
+     · Massenet — Méditation (Thaïs) ..... Bomsori Kim, violin
+     · Grieg — The Death of Åse .......... Musopen Symphony Orchestra
+     · Suk — Meditation "St Wenceslas" ... Musopen String Quartet
+     · Dvořák — Quartet No. 10, Romanza .. Musopen String Quartet
+     · Pachelbel — Canon in D ............ USAF Band, Strolling Strings
+     · Haydn — "The Lark", Adagio cantabile  Musopen String Quartet
 
    No synthesis and no MIDI: plain <audio> playing MP3 files that sit
    next to the page, so the browser streams them with byte Range
@@ -13,7 +19,7 @@
 
    Transport kept from the old engine: start / pause / resume at the
    same spot, the six-button HUD, the 0..1 volume slider, mute toggle.
-   The list runs 1 → 2 → 3 → 4 → 1 … forever; every change is eased
+   The list runs 1 → 2 → … → 10 → 1 … forever; every change is eased
    with a short fade-out / fade-in, and the next track is fetched in
    the background while the current one plays.
    ============================================================= */
@@ -40,6 +46,36 @@
       src: 'assets/audio/04-bach-cello-suite-1-prelude.mp3',
       title: 'Cello Suite No. 1 — Prelude',
       artist: 'John Michel, cello'
+    },
+    {
+      src: 'assets/audio/05-massenet-meditation-thais.mp3',
+      title: 'Méditation from Thaïs',
+      artist: 'Bomsori Kim (violin) · Pallavi Mahidhara (piano)'
+    },
+    {
+      src: 'assets/audio/06-grieg-aases-death.mp3',
+      title: 'Peer Gynt — The Death of Åse',
+      artist: 'Musopen Symphony Orchestra'
+    },
+    {
+      src: 'assets/audio/07-suk-meditation-st-wenceslas.mp3',
+      title: 'Meditation "Saint Wenceslas" — Op. 35a',
+      artist: 'Musopen String Quartet'
+    },
+    {
+      src: 'assets/audio/08-dvorak-romanza-op51.mp3',
+      title: 'String Quartet No. 10 — III. Romanza',
+      artist: 'Musopen String Quartet'
+    },
+    {
+      src: 'assets/audio/09-pachelbel-canon-in-d.mp3',
+      title: 'Canon in D',
+      artist: 'United States Air Force Band, Strolling Strings'
+    },
+    {
+      src: 'assets/audio/10-haydn-lark-adagio-cantabile.mp3',
+      title: 'String Quartet "The Lark" — II. Adagio cantabile',
+      artist: 'Musopen String Quartet'
     }
   ];
 

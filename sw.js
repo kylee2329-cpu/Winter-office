@@ -4,7 +4,7 @@
    through to the network: caching it would fight the browser's own
    Range handling and eat bandwidth on every update.
 */
-const VERSION = 'winter-studio-v4';
+const VERSION = 'winter-studio-v5';
 const SHELL = [
   './',
   './index.html',

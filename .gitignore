@@ -2,3 +2,10 @@
 shots/
 tests/__pycache__/
 *.wav
+
+# big source recordings stay out of the repo (download links in assets/audio/CREDITS.md)
+assets/audio/src_*
+
+# local QC renders
+qc/
+tools/__pycache__/
