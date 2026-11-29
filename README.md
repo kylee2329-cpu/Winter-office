@@ -44,7 +44,8 @@ sw.js                 서비스워커 (winter-studio-v7)
 tests/music_check.py  로컬 재생·장면·HUD 검증
 tests/live_check.py   라이브(GitHub Pages) 검증
 tests/schedule_check.py  네 구간(수면·모닝·외출·밤) 시간표 검증
-tests/music_onoff_check.py  구간 경계 음악 ON/OFF·btnQuiet 뒤 자동 재생·리로드 복구 검증
+tests/music_onoff_check.py  구간 경계 음악 ON/OFF·btnQuiet 뒤 자동 재생·리로드 복구 검증 (로컬)
+tests/live_music_onoff.py  같은 검증을 라이브에서
 tests/upgrade_check.py  winter-studio-v1 → 최신(v7) 캐시 업그레이드 검증
 tests/audio_qc.py     음원 대역·음량 확인
 ```
