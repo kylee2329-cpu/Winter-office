@@ -142,15 +142,56 @@ with rangeserver.server(root=APP, port=PORT) as base:
         log(f"HUD visible after tap={vis1}, after 4 s={vis2}")
         assert vis1 is True and vis2 is False
 
-        # --- video loop + clock still alive ---
+        # --- still picture + living canvas ---
         pg.evaluate("window.__frame.showUI()")
         pg.wait_for_timeout(300)
-        pg.screenshot(path=os.path.join(SHOTS, "v2-local-frame.png"))
+        pg.screenshot(path=os.path.join(SHOTS, "v3-local-frame.png"))
         s4 = pg.evaluate("window.__frame.state()")
-        log("video: t=%.2f paused=%s readyState=%s | clock=%s | contain=%s" %
-            (s4["time"], s4["paused"], s4["readyState"], s4["clockVisible"], s4["contain"]))
-        assert s4["paused"] is False
-        assert 1.5 <= s4["time"] <= 143.5
+        log("stage: img=%s %dx%d | animating=%s frames=%d t=%.1fs | clock=%s | contain=%s" %
+            (s4["imgReady"], s4["stageW"], s4["stageH"], s4["animating"],
+             s4["sceneFrames"], s4["sceneSeconds"], s4["clockVisible"], s4["contain"]))
+        assert s4["imgReady"] is True
+        assert s4["stageW"] > 200 and s4["stageH"] > 100
+        assert s4["animating"] is True and s4["sceneFrames"] > 30
+        # 16:9 stage box
+        assert abs(s4["stageW"] / s4["stageH"] - 1672 / 941) < 0.01, (s4["stageW"], s4["stageH"])
+
+        # canvas really paints: snow in the windows, nothing on the desk
+        px = pg.evaluate("""() => {
+            const c = document.getElementById('scene');
+            const g = c.getContext('2d');
+            const W = c.width, H = c.height;
+            const count = (x0, y0, x1, y1) => {
+                const d = g.getImageData(Math.round(x0*W), Math.round(y0*H),
+                                         Math.max(1,Math.round((x1-x0)*W)), Math.max(1,Math.round((y1-y0)*H))).data;
+                let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 6) n++;
+                return n;
+            };
+            return {window: count(0.86, 0.10, 1.0, 0.45), desk: count(0.62, 0.80, 0.95, 0.97),
+                    mug: count(0.455, 0.60, 0.515, 0.755), fire: count(0.012, 0.53, 0.09, 0.67),
+                    sofa: count(0.28, 0.58, 0.40, 0.72)};
+        }""")
+        log("canvas alpha pixels: " + json.dumps(px))
+        assert px["window"] > 20, px
+        assert px["desk"] == 0, px
+        assert px["sofa"] == 0, px
+        assert px["mug"] > 0, px
+        assert px["fire"] > 0, px
+
+        # pause holds the picture still, resume moves it again
+        frames_a = pg.evaluate("window.__frame.state().sceneFrames")
+        pg.evaluate("window.__frame.showUI()"); pg.click("#btnPlay")
+        pg.wait_for_timeout(1200)
+        f1 = pg.evaluate("window.__frame.state().sceneFrames")
+        pg.wait_for_timeout(900)
+        f2 = pg.evaluate("window.__frame.state().sceneFrames")
+        log(f"paused scene: frames {frames_a} -> {f1} -> {f2} (music off: {pg.evaluate('window.__frame.state().audioPaused')})")
+        assert f2 == f1, (f1, f2)
+        pg.evaluate("window.__frame.showUI()"); pg.click("#btnPlay")
+        pg.wait_for_timeout(1200)
+        f3 = pg.evaluate("window.__frame.state().sceneFrames")
+        log(f"resumed scene: frames {f2} -> {f3}")
+        assert f3 > f2 + 5
 
         # --- service worker: v2 cache, audio left alone ---
         sw = pg.evaluate("""async () => {

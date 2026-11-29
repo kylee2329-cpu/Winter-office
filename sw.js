@@ -1,19 +1,19 @@
 /* Winter Studio — service worker
    The app shell is cached so the frame opens instantly.
-   studio.mp4 (45 MB) and the audio playlist (MP3, byte ranges) are
-   always passed straight through to the network: caching them would
-   fight the browser's own Range handling and eat bandwidth on every
-   update.
+   The audio playlist (MP3, byte ranges) is always passed straight
+   through to the network: caching it would fight the browser's own
+   Range handling and eat bandwidth on every update.
 */
-const VERSION = 'winter-studio-v2';
+const VERSION = 'winter-studio-v3';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/poster.jpg',
+  './assets/studio.jpg',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/apple-touch-icon.png',
+  './js/scene.js',
   './js/music.js',
   './js/app.js'
 ];

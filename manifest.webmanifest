@@ -17,6 +17,6 @@
   ],
   "categories": ["lifestyle", "entertainment"],
   "screenshots": [
-    { "src": "assets/poster.jpg", "sizes": "1920x1080", "type": "image/jpeg", "form_factor": "wide" }
+    { "src": "assets/studio.jpg", "sizes": "1672x941", "type": "image/jpeg", "form_factor": "wide" }
   ]
 }

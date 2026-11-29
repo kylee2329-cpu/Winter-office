@@ -6,7 +6,9 @@ Checks, on https://kylee2329-cpu.github.io/Winter-office/ :
   2. the start button really plays a decoded MP3 (<audio>), no media error
   3. automatic track change (fade) moves on to the next piece
   4. pause / resume keeps the position, volume slider and mute toggle work
-  5. HUD still auto-hides after 4 s, video loop still runs
+  5. HUD still auto-hides after 4 s; the 16:9 stage, the still picture and the
+     canvas animations (snow in the windows only, steam, fire) are alive
+  5b. the play button stops and restarts picture + music together
   6. service worker is winter-studio-v2 and audio is not intercepted
   7. zero console errors / page errors / failed requests
 """
@@ -66,6 +68,11 @@ with sync_playwright() as p:
     for r in rng:
         log(f"{r['src'].split('/')[-1]}: HEAD {r['head']} {r['len']/1e6:.2f}MB {r['ctype']} | Range {r['range']} {r['cr']}")
         assert r['head'] == 200 and r['range'] == 206, r
+
+    still = pg.evaluate("""async () => { const r = await fetch('assets/studio.jpg', {method:'HEAD', cache:'no-store'});
+        return {status: r.status, len: +(r.headers.get('content-length')||0), type: r.headers.get('content-type')}; }""")
+    log(f"assets/studio.jpg: {still['status']} {still['len']/1024:.0f}KB {still['type']}")
+    assert still['status'] == 200 and still['len'] < 1_500_000
 
     # --- 2. start button -> real playback ---
     pg.click("#btnStart")
@@ -150,16 +157,53 @@ with sync_playwright() as p:
     pg.evaluate("""() => { const v = document.getElementById('vol'); v.value='62';
                    v.dispatchEvent(new Event('input', {bubbles:true})); }""")
 
-    # --- 5. HUD auto hide + video loop ---
+    # --- 5. HUD auto hide, stage, canvas ---
     pg.evaluate("window.__frame.showUI()")
     pg.wait_for_timeout(500)
     v1 = pg.evaluate("window.__frame.state().hudVisible")
     pg.wait_for_timeout(5200)
     v2 = pg.evaluate("window.__frame.state().hudVisible")
     st = pg.evaluate("window.__frame.state()")
-    log(f"HUD {v1} -> {v2} | video t={st['time']:.2f}s paused={st['paused']} ready={st['readyState']} | clock={st['clockVisible']}")
+    log(f"HUD {v1} -> {v2} | stage {st['stageW']}x{st['stageH']} img={st['imgReady']} | "
+        f"animating={st['animating']} frames={st['sceneFrames']} t={st['sceneSeconds']:.1f}s | clock={st['clockVisible']}")
     assert v1 is True and v2 is False
-    assert st["paused"] is False and 1.5 <= st["time"] <= 143.5
+    assert st["imgReady"] is True and st["animating"] is True and st["sceneFrames"] > 30
+    assert abs(st["stageW"] / st["stageH"] - 1672 / 941) < 0.01
+
+    px = pg.evaluate("""() => {
+        const c = document.getElementById('scene'), g = c.getContext('2d');
+        const W = c.width, H = c.height;
+        const count = (x0,y0,x1,y1) => {
+            const d = g.getImageData(Math.round(x0*W), Math.round(y0*H),
+                Math.max(1,Math.round((x1-x0)*W)), Math.max(1,Math.round((y1-y0)*H))).data;
+            let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 6) n++;
+            return n;
+        };
+        return {window: count(0.86,0.10,1.0,0.45), front: count(0.30,0.42,0.58,0.55),
+                desk: count(0.62,0.80,0.95,0.97), sofa: count(0.30,0.60,0.55,0.72),
+                mug: count(0.455,0.60,0.515,0.755), fire: count(0.012,0.53,0.09,0.67)};
+    }""")
+    log("canvas alpha pixels: " + json.dumps(px))
+    assert px["window"] > 20 and px["front"] > 5 and px["mug"] > 0 and px["fire"] > 0, px
+    assert px["desk"] == 0 and px["sofa"] == 0, px
+    pg.screenshot(path=os.path.join(SHOTS, "v3-live-scene.png"))
+
+    # --- 5b. play button holds picture + music together ---
+    pg.evaluate("window.__frame.showUI()")
+    pg.click("#btnPlay")
+    pg.wait_for_timeout(1400)
+    a = pg.evaluate("window.__frame.state()")
+    pg.wait_for_timeout(900)
+    b2 = pg.evaluate("window.__frame.state()")
+    log(f"paused everything: frames {a['sceneFrames']} -> {b2['sceneFrames']}, "
+        f"music paused={b2['audioPaused']}, time={b2['audioTime']:.2f}s")
+    assert a["sceneFrames"] == b2["sceneFrames"] and b2["audioPaused"] is True
+    pg.evaluate("window.__frame.showUI()")
+    pg.click("#btnPlay")
+    pg.wait_for_timeout(2000)
+    c = pg.evaluate("window.__frame.state()")
+    log(f"resumed: frames={c['sceneFrames']} music paused={c['audioPaused']} t={c['audioTime']:.2f}s")
+    assert c["sceneFrames"] > b2["sceneFrames"] + 5 and c["audioPaused"] is False
 
     # --- 6. service worker version / no audio interception ---
     sw = pg.evaluate("""async () => {

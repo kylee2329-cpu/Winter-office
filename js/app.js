@@ -1,10 +1,12 @@
 /* =============================================================
-   Winter Studio — tablet frame UI
+   Winter Studio — tablet frame UI (still picture + living canvas)
    ============================================================= */
 (function () {
   'use strict';
 
-  const vid = document.getElementById('stage');
+  const stageEl = document.getElementById('stage');
+  const img = document.getElementById('stageImg');
+  const canvas = document.getElementById('scene');
   const startEl = document.getElementById('start');
   const hud = document.getElementById('hud');
   const clockEl = document.getElementById('clock');
@@ -18,15 +20,13 @@
   const volEl = document.getElementById('vol');
   const toastEl = document.getElementById('toast');
 
-  const LOOP_START = 2.0;      // first fully-lit frame
-  const LOOP_END = 141.5;      // just before the fade-out begins
-
+  let scene = null;
   let music = null;
   let musicWanted = false;
+  let paused = false;          // the frame itself: animation + music held together
   let wakeLock = null;
   let hideTimer = null;
   let toastTimer = null;
-  let seeking = false;
   let started = false;
   let shownAt = 0;
 
@@ -41,6 +41,35 @@
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms || 2200);
+  }
+
+  /* ---------------- picture ---------------- */
+  function readyStage() {
+    stageEl.classList.add('ready');
+  }
+  if (img.complete && img.naturalWidth) readyStage();
+  else img.addEventListener('load', readyStage, { once: true });
+  img.addEventListener('error', () => { stageEl.classList.add('ready'); }, { once: true });
+
+  /* ---------------- living scene ---------------- */
+  function ensureScene() {
+    if (scene) return scene;
+    if (!window.SceneEngine) return null;
+    scene = window.SceneEngine.create(canvas);
+    return scene;
+  }
+
+  function playScene() {
+    const s = ensureScene();
+    if (s) s.play();
+    btnPlay.classList.add('playing');
+    btnPlay.setAttribute('aria-label', '장면·음악 일시정지');
+  }
+
+  function pauseScene() {
+    if (scene) scene.pause();
+    btnPlay.classList.remove('playing');
+    btnPlay.setAttribute('aria-label', '장면·음악 재생');
   }
 
   /* ---------------- clock ---------------- */
@@ -61,46 +90,6 @@
     btnClock.classList.toggle('off', !on);
     btnClock.setAttribute('aria-label', on ? '시계 숨기기' : '시계 표시');
     store.set('clock', on);
-  }
-
-  /* ---------------- video loop (no black flash) ---------------- */
-  function seekToStart() {
-    seeking = true;
-    try { vid.currentTime = LOOP_START; } catch (e) { seeking = false; }
-  }
-
-  function guardLoop() {
-    if (seeking || vid.paused || vid.ended) return;
-    const t = vid.currentTime;
-    if (t >= LOOP_END || t < LOOP_START - 0.45 || t > 144) seekToStart();
-  }
-
-  vid.addEventListener('seeked', () => { seeking = false; }, { passive: true });
-  vid.addEventListener('timeupdate', guardLoop, { passive: true });
-  vid.addEventListener('ended', () => {
-    seekToStart();
-    vid.play().catch(() => {});
-  });
-  vid.addEventListener('loadedmetadata', () => {
-    if (vid.currentTime < LOOP_START || vid.currentTime > LOOP_END) seekToStart();
-    vid.play().catch(() => {});
-  });
-  vid.addEventListener('canplay', () => { if (vid.paused && !vid.ended) vid.play().catch(() => {}); });
-
-  (function rafLoop() {
-    if (!vid.paused) guardLoop();
-    requestAnimationFrame(rafLoop);
-  })();
-
-  function playVideo() {
-    vid.play().catch(() => {});
-    btnPlay.classList.add('playing');
-    btnPlay.setAttribute('aria-label', '영상 일시정지');
-  }
-  function pauseVideo() {
-    vid.pause();
-    btnPlay.classList.remove('playing');
-    btnPlay.setAttribute('aria-label', '영상 재생');
   }
 
   /* ---------------- wake lock ---------------- */
@@ -140,6 +129,12 @@
 
   function stopMusic() {
     musicWanted = false;
+    if (music) music.pause();
+    btnMusic.classList.add('off');
+    btnMusic.setAttribute('aria-label', '음악 켜기');
+  }
+
+  function dipMusic() {          // hold the music without forgetting it was wanted
     if (music) music.pause();
     btnMusic.classList.add('off');
     btnMusic.setAttribute('aria-label', '음악 켜기');
@@ -201,14 +196,27 @@
   }
 
   /* ---------------- wiring ---------------- */
+  // one button holds the whole frame: picture motion and music together
   btnPlay.addEventListener('click', () => {
-    if (vid.paused) { playVideo(); guardLoop(); } else pauseVideo();
+    if (paused) {
+      paused = false;
+      playScene();
+      if (musicWanted) startMusic();
+    } else {
+      paused = true;
+      pauseScene();
+      if (musicWanted) dipMusic();
+    }
     showUI();
   });
 
   btnMusic.addEventListener('click', () => {
-    if (!musicWanted) startMusic();
-    else stopMusic();
+    if (!musicWanted) {
+      if (paused) { paused = false; playScene(); }   // asking for music revives the frame
+      startMusic();
+    } else {
+      stopMusic();
+    }
     showUI();
   });
 
@@ -216,7 +224,7 @@
     const v = Number(volEl.value) / 100;
     store.set('volume', Number(volEl.value));
     if (music) music.setVolume(v);
-    if (!musicWanted && v > 0) startMusic();
+    if (!musicWanted && v > 0 && !paused) startMusic();
     showUI();
   });
 
@@ -236,8 +244,10 @@
   document.getElementById('btnStart').addEventListener('click', async (e) => {
     e.stopPropagation();
     started = true;
+    paused = false;
     startEl.classList.add('hidden');
     document.body.classList.remove('intro');
+    playScene();
     await startMusic();
     keepAwake();
     toggleFullscreen();
@@ -248,8 +258,10 @@
   document.getElementById('btnSkip').addEventListener('click', (e) => {
     e.stopPropagation();
     started = true;
+    paused = false;
     startEl.classList.add('hidden');
     document.body.classList.remove('intro');
+    playScene();
     keepAwake();
     toggleFullscreen();
     showUI();
@@ -263,10 +275,9 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       keepAwake();
-      playVideo();
-      guardLoop();
-      if (musicWanted && music && music.audio.paused) {
-        music.start().catch(() => {});
+      if (!paused) {
+        playScene();
+        if (musicWanted && music && music.audio.paused) music.start().catch(() => {});
       }
     }
   });
@@ -277,12 +288,13 @@
   setFit(store.get('fit', 'cover') === 'contain');
   const volPref = store.get('volume', 62);
   volEl.value = String(volPref);
+  ensureScene();                 // the picture is alive before the first tap
 
   if (window.matchMedia('(display-mode: fullscreen)').matches) {
     document.body.classList.remove('intro');
   }
 
-  // service worker (app shell only; the 45 MB video and the audio playlist always stream)
+  // service worker (app shell only; the audio playlist always streams through the network)
   const localDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || localDev)) {
     const hadController = !!navigator.serviceWorker.controller;
@@ -311,21 +323,25 @@
 
   // test / debug hooks
   window.__frame = {
-    video: vid,
+    img: img,
+    canvas: canvas,
     engine: () => music,
-    seekStart: seekToStart,
+    scene: () => scene,
     startMusic,
     stopMusic,
-    nextTrack: () => { if (music) music.next(); },
     showUI,
     hideUI,
     setClock,
     setFit,
+    nextTrack: () => { if (music) music.next(); },
     state: () => ({
-      time: vid.currentTime,
-      paused: vid.paused,
-      ended: vid.ended,
-      readyState: vid.readyState,
+      imgReady: !!(img.complete && img.naturalWidth),
+      stageW: stageEl.clientWidth,
+      stageH: stageEl.clientHeight,
+      animating: !!(scene && scene.running),
+      scenePaused: !!(scene && scene.paused),
+      sceneFrames: scene ? scene.frames : 0,
+      sceneSeconds: scene ? scene.seconds : 0,
       musicOn: !!(music && music.isOn),
       audioPaused: music ? music.audio.paused : null,
       audioTime: music ? music.audio.currentTime : 0,
@@ -340,7 +356,8 @@
       hudVisible: document.body.classList.contains('ui-visible'),
       clockVisible: clockEl.classList.contains('on'),
       contain: document.body.classList.contains('fit-contain'),
-      started
+      started,
+      paused
     })
   };
 })();
