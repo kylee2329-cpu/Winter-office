@@ -428,6 +428,7 @@
 
     let base = null;            // audio time of cycle position 0
     let cursor = 0;             // index into NOTES
+    let lastPos = 0;            // where a pause left the music
     let enabled = false;
     let volume = typeof opt.volume === 'number' ? opt.volume : 0.62;
     let timer = null;
@@ -482,7 +483,7 @@
 
     async function start(offset) {
       const offline = typeof ctx.startRendering === 'function';
-      const pos = typeof offset === 'number' ? offset : position();
+      const pos = typeof offset === 'number' ? offset : (base === null ? lastPos : position());
       enabled = true;
       base = ctx.currentTime + 0.12 - pos;
       cursor = 0;
@@ -498,6 +499,7 @@
     function pause() {
       if (base !== null) {
         const pos = position();
+        lastPos = pos;
         enabled = false;
         base = null;
         if (timer) { clearInterval(timer); timer = null; }
