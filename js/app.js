@@ -14,6 +14,22 @@
    The manual weather test only changes the effect LOOK; it never wakes the
    frame or the music during sleep (it is reset and disabled while asleep).
 
+   v12 (iPad mini 2 / iOS 12 Safari 12 and other old WebKit):
+   - Layout is computed here (computeLayout) from the real visible viewport
+     (innerWidth/innerHeight, so Safari's toolbars are respected) and written
+     as px custom properties; style.css has no min()/max()/clamp()/inset/dvh.
+   - 4:3 family (aspect < SAFE_ASPECT = 1.7, incl. 1024x768, 16:10 and the shorter
+     Safari-with-toolbars heights): the whole picture is always shown
+     (forced contain), even if a v11 'cover' preference is saved or the fit
+     button is pressed, so the clock/weather and the three products on the
+     right shelf are never cropped.
+   - Taps: iOS 12 has no PointerEvent and does not send click to plain divs,
+     so taps come from touchend (+ click for mouse). One tap shows the
+     controls, the next tap (or 4 s) hides them; the synthetic click that
+     follows a touch is ignored (decideTap), so nothing toggles twice.
+   - Service worker v12 + revisioned css/js (?v=12); an update found while
+     running is offered on screen and applied automatically during sleep.
+
    QA hooks:
      ?testAt=2026-11-30T09:29:50+09:00   start the app's clock at that instant (it keeps ticking)
      window.__office.setTestTime(iso|ms) / .clearTestTime() / .setWeatherTest('rain'|'auto')
@@ -27,6 +43,9 @@
   const OPEN_FROM = (9 * 60 + 30) * 60000;    // 09:30 wake
   const OPEN_TO = 18 * 60 * 60000;            // 18:00 sleep
   const UI_MS = 4000;
+  const BUILD = 'v12';
+  const SAFE_ASPECT = 1.7;      // below this (4:3, 3:2, 16:10, Safari toolbars) the whole picture is forced
+  const GHOST_MS = 800;         // a click this soon after a touch is the browser's synthetic copy
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const FX_LABEL = { sun: '햇살', cloud: '흐림', rain: '비', snow: '눈', wind: '바람', night: '야간' };
 
@@ -62,6 +81,38 @@
   }
   const pad = (n) => String(n).padStart(2, '0');
   const hhmm = (ms) => { const k = kst(ms); return pad(k.h) + ':' + pad(k.mi); };
+  // ---------- layout (pure: tested in tests/ipad_compat.test.mjs) ----------
+  // w,h = visible viewport in CSS px; pref = saved fit ('cover'|'contain').
+  function computeLayout(w, h, pref) {
+    w = Math.max(1, w); h = Math.max(1, h);
+    const aspect = w / h;
+    const forced = aspect < SAFE_ASPECT;
+    const mode = forced || pref === 'contain' ? 'contain' : 'cover';
+    const sw = mode === 'contain' ? Math.min(w, h * 16 / 9) : Math.max(w, h * 16 / 9);
+    const sh = sw * 9 / 16, u = sw / 1920;
+    const cropX = Math.max(0, (sw - w) / 2), cropY = Math.max(0, (sh - h) / 2);
+    const clockR = Math.max(105 * u, cropX + 0.025 * w);
+    const clockT = Math.max(108 * u, cropY + 0.025 * h);
+    const visW = Math.min(sw, w);
+    return {
+      w: w, h: h, aspect: aspect, forced: forced, mode: mode, sw: sw, sh: sh, u: u,
+      offX: (w - sw) / 2, offY: (h - sh) / 2,
+      clockR: clockR, clockT: clockT,
+      clockMaxW: Math.max(120, visW - (clockR - cropX) - 12),
+      clockFs: Math.max(44, 176 * u), wxFs: Math.max(17, 42 * u), subFs: Math.max(12, 23 * u),
+      pClockFs: Math.min(0.24 * w, 0.16 * h),
+      pWxFs: Math.min(30, Math.max(15, 0.046 * w)), pSubFs: Math.min(18, Math.max(11, 0.03 * w))
+    };
+  }
+  // tap policy (pure). s = {type:'touch'|'click', sinceTouchMs, target:'control'|'background',
+  // sleeping, uiVisible, overlayOpen}. -> 'ignore'|'keep'|'unlock'|'close'|'hide'|'show'
+  function decideTap(s) {
+    if (s.type === 'click' && s.sinceTouchMs >= 0 && s.sinceTouchMs < GHOST_MS) return 'ignore';
+    if (s.target === 'control') return s.sleeping ? 'ignore' : 'keep';
+    if (s.sleeping) return 'unlock';            // stays asleep; only pre-unlocks audio
+    if (s.overlayOpen) return 'close';
+    return s.uiVisible ? 'hide' : 'show';
+  }
   function reasonAt(ms) {
     const k = kst(ms);
     if (k.dow === 0 || k.dow === 6) return 'weekend';
@@ -137,7 +188,9 @@
         const el = $(id); if (!el) continue;
         if (s) el.setAttribute('inert', ''); else el.removeAttribute('inert');
       }
-      if (s) { body.classList.remove('ui-visible'); closeInfo(); closeFxPanel(true); setWeatherTest(null, true); }
+      if (s) { hideUi(); closeInfo(); closeFxPanel(true); setWeatherTest(null, true); hideNotice(); }
+      // a waiting update is applied while asleep (no music, nobody watching)
+      if (s && updateReady) { setTimeout(applyUpdate, 1500); }
       // audio.js semantics: setOfficeOpen(true) = frame awake, music allowed;
       // false = sleep mode, hard mute.
       call(music(), 'setOfficeOpen', !s);
@@ -169,6 +222,7 @@
       $('clockDate').textContent = k.mo + '월 ' + k.d + '일 (' + WD[k.dow] + ')';
     }
     if (isSleepAt(t) !== sleeping) applySchedule(false);
+    applyLayout(false);          // cheap; catches Safari toolbar / rotation changes without a resize event
   }
   function tickClock() {
     renderClock();
@@ -356,12 +410,148 @@
     try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
     catch (e) { wakeLock = null; }
   }
-  function setFit(contain) {
-    body.classList.toggle('fit-contain', contain);
-    $('btnFit').setAttribute('aria-pressed', contain ? 'true' : 'false');
-    $('btnFit').setAttribute('aria-label', contain ? '화면 꽉 채우기' : '그림 전체 보기');
-    try { localStorage.setItem('pochua.fit', contain ? 'contain' : 'cover'); } catch (e) { /* ignore */ }
-    window.dispatchEvent(new Event('resize'));   // let the FX canvas re-measure
+  // ---------- layout / fit ----------
+  let fitPref = 'cover';            // saved choice; ignored (forced contain) on 4:3-family screens
+  let lay = null, layoutKey = '';
+  function readViewport() {
+    const de = document.documentElement;
+    const w = window.innerWidth || (de && de.clientWidth) || 1024;
+    const h = window.innerHeight || (de && de.clientHeight) || 768;
+    return { w: Math.round(w), h: Math.round(h) };
+  }
+  function fireResize() {
+    let ev;
+    try { ev = new Event('resize'); } catch (e) { ev = document.createEvent('Event'); ev.initEvent('resize', false, false); }
+    window.dispatchEvent(ev);       // let the FX canvas re-measure (no ResizeObserver on iOS 12)
+  }
+  function applyLayout(force) {
+    const v = readViewport();
+    const L = computeLayout(v.w, v.h, fitPref);
+    const key = v.w + 'x' + v.h + ':' + L.mode;
+    if (!force && key === layoutKey) return lay;
+    const sizeChanged = !lay || lay.sw !== L.sw || lay.sh !== L.sh;
+    layoutKey = key; lay = L;
+    const st = document.documentElement.style;
+    const px = (n) => (Math.round(n * 100) / 100) + 'px';
+    st.setProperty('--vw', px(L.w)); st.setProperty('--vh', px(L.h));
+    st.setProperty('--sw', px(L.sw)); st.setProperty('--sh', px(L.sh));
+    st.setProperty('--u', px(L.u));
+    st.setProperty('--clock-r', px(L.clockR)); st.setProperty('--clock-t', px(L.clockT));
+    st.setProperty('--clock-maxw', px(L.clockMaxW));
+    st.setProperty('--clock-fs', px(L.clockFs)); st.setProperty('--wx-fs', px(L.wxFs)); st.setProperty('--sub-fs', px(L.subFs));
+    st.setProperty('--p-clock-fs', px(L.pClockFs)); st.setProperty('--p-wx-fs', px(L.pWxFs)); st.setProperty('--p-sub-fs', px(L.pSubFs));
+    const wrap = $('stageWrap'); if (wrap) wrap.style.height = L.h + 'px';   // exactly the visible area (iOS toolbars)
+    body.classList.toggle('fit-contain', L.mode === 'contain');
+    body.classList.toggle('fit-forced', L.forced);
+    body.setAttribute('data-fit', L.forced ? 'forced-contain' : L.mode);
+    const b = $('btnFit');
+    if (b) {
+      b.classList.toggle('locked', L.forced);
+      b.setAttribute('aria-pressed', L.mode === 'contain' ? 'true' : 'false');
+      b.setAttribute('aria-label', L.forced ? '그림 전체 보기 (이 화면 비율에서는 고정)' : (L.mode === 'contain' ? '화면 꽉 채우기' : '그림 전체 보기'));
+      const lbl = b.querySelector('.lbl'); if (lbl) lbl.textContent = L.forced ? '전체 보기' : '맞춤';
+    }
+    if (sizeChanged) fireResize();
+    return lay;
+  }
+  function toggleFit() {
+    if (lay && lay.forced) {
+      showNotice('이 화면(4:3 계열)에서는 시계·날씨와 오른쪽 제품이 잘리지 않도록 그림 전체 보기로 고정돼요.', 5000);
+      return;
+    }
+    fitPref = fitPref === 'contain' ? 'cover' : 'contain';
+    try { localStorage.setItem('pochua.fit', fitPref); } catch (e) { /* ignore */ }
+    applyLayout(true);
+    showNotice(fitPref === 'contain' ? '그림 전체 보기' : '화면 꽉 채우기', 1800);
+  }
+
+  // ---------- notices (fit lock, update) ----------
+  let noticeTimer = 0;
+  function noticeEl() {
+    let n = $('notice');
+    if (!n) {                       // created here so an old cached index.html still works
+      n = document.createElement('div');
+      n.id = 'notice'; n.setAttribute('role', 'status'); n.setAttribute('aria-live', 'polite'); n.setAttribute('data-qa', 'notice');
+      n.hidden = true; body.appendChild(n);
+    }
+    return n;
+  }
+  function showNotice(text, ms, action) {
+    const n = noticeEl();
+    n.innerHTML = '';
+    const t = document.createElement('span'); t.textContent = text; n.appendChild(t);
+    if (action) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'notice-btn'; btn.setAttribute('data-qa', 'notice-action'); btn.textContent = action.label;
+      btn.addEventListener('click', (e) => { e.stopPropagation(); action.fn(); });
+      n.appendChild(btn);
+    }
+    n.setAttribute('data-kind', action ? 'action' : 'info');
+    n.hidden = false;
+    clearTimeout(noticeTimer);
+    if (ms) noticeTimer = setTimeout(hideNotice, ms);
+  }
+  function hideNotice() { clearTimeout(noticeTimer); const n = $('notice'); if (n) n.hidden = true; }
+
+  // ---------- updates (service worker v12) ----------
+  let swReg = null, updateReady = false, lastSwCheck = 0;
+  function checkForUpdate(force) {
+    if (!swReg || typeof swReg.update !== 'function') return;
+    if (!force && Date.now() - lastSwCheck < 30 * 60000) return;
+    lastSwCheck = Date.now();
+    try { const p = swReg.update(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ }
+  }
+  function applyUpdate() {
+    try { sessionStorage.setItem('pochua.updatedFrom', BUILD); } catch (e) { /* ignore */ }
+    location.reload();
+  }
+  function offerUpdate() {
+    if (!updateReady) return;
+    if (sleeping) { applyUpdate(); return; }
+    showNotice('새 버전이 준비됐어요. 지금 적용하면 화면이 한 번 새로고침돼요(음악은 한 번 더 눌러 켜야 할 수 있어요). 그냥 두면 수면 시간에 자동으로 적용돼요.', 0,
+      { label: '지금 적용', fn: applyUpdate });
+  }
+  function setupServiceWorker() {
+    if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+    const sw = navigator.serviceWorker;
+    let hadController = !!sw.controller;
+    sw.addEventListener('controllerchange', () => {
+      if (!hadController) { hadController = true; return; }   // first install: page is already current
+      updateReady = true; offerUpdate();
+    });
+    try {
+      // updateViaCache:'none' = always re-check sw.js past the HTTP cache (ignored by old Safari)
+      sw.register('sw.js', { updateViaCache: 'none' })
+        .then((r) => { swReg = r; lastSwCheck = Date.now(); })
+        .catch((e) => console.warn('[office] sw', e));
+    } catch (e) { console.warn('[office] sw', e); }
+    setInterval(() => checkForUpdate(false), 60 * 60000);
+  }
+  // index.html and app.js must be the same build; an old cached index.html
+  // loading this script is reloaded once (network-first) to pick up v12
+  function shellIsStale() {
+    const m = document.querySelector('meta[name="pochua-build"]');
+    return !m || m.getAttribute('content') !== BUILD;
+  }
+  function reloadStaleShellOnce() {
+    if (!shellIsStale() || location.protocol === 'file:') return false;
+    let tried = true;
+    try { tried = sessionStorage.getItem('pochua.shellReload') === BUILD; sessionStorage.setItem('pochua.shellReload', BUILD); } catch (e) { tried = true; }
+    if (tried) return false;
+    location.reload();
+    return true;
+  }
+  function announceUpgrade() {
+    let prev = null, hadOld = false;
+    try {
+      prev = localStorage.getItem('pochua.build');
+      hadOld = !!(localStorage.getItem('pochua.fit') || localStorage.getItem('pochua.weather.v2') || localStorage.getItem('pochua.place.v1'));
+      localStorage.setItem('pochua.build', BUILD);
+    } catch (e) { return; }
+    let applied = false; try { applied = !!sessionStorage.getItem('pochua.updatedFrom'); sessionStorage.removeItem('pochua.updatedFrom'); } catch (e) { /* ignore */ }
+    if (prev === BUILD || (!prev && !hadOld && !applied)) return;    // same build, or a brand-new install
+    if (sleeping) return;
+    showNotice('포츄아 액자가 ' + BUILD + '로 업데이트됐어요.' + (lay && lay.forced ? ' 이 화면 비율에서는 그림 전체 보기로 자동 맞춤해요.' : '') + ' 화면을 한 번 누르면 조작 버튼이 나오고, 다시 누르면 숨겨져요.', 7000);
   }
 
   // ---------- HUD ----------
@@ -371,7 +561,39 @@
     body.classList.add('ui-visible');
     clearTimeout(uiTimer);
     // keep the controls up while the weather-test panel is open
-    uiTimer = setTimeout(() => { if ($('fxPanel').hidden) body.classList.remove('ui-visible'); else showUi(); }, UI_MS);
+    uiTimer = setTimeout(() => { if ($('fxPanel').hidden) hideUi(); else showUi(); }, UI_MS);
+  }
+  function hideUi() {
+    clearTimeout(uiTimer);
+    body.classList.remove('ui-visible');
+    const a = document.activeElement, hud = $('hud');
+    if (a && hud && hud.contains(a) && a.blur) a.blur();   // :focus-within must not pin the HUD open
+  }
+
+  // ---------- taps (touch on iOS 12: no PointerEvent; click for mouse) ----------
+  const CONTROL_SEL = 'button, a, input, select, textarea, label, #hud, #fxPanel, #info, .start-card, #notice';
+  let lastTouchEnd = -1e9, lastBgTouchEnd = -1e9, touchStartPt = null, touchMoved = false;
+  function nodeEl(t) { return t && t.nodeType === 3 ? t.parentNode : t; }
+  function tapTargetKind(el) { return el && el.closest && el.closest(CONTROL_SEL) ? 'control' : 'background'; }
+  function preUnlockAudio() {
+    // a tap on the dark sleep screen silently pre-unlocks audio (audio.js stays
+    // muted while closed) so music can resume by itself at 09:30 after a reload
+    const s = musicState();
+    if (s && s.enabled && !s.unlocked) call(music(), 'enableFromGesture');
+  }
+  function handleTap(type, ev) {
+    const el = nodeEl(ev.target);
+    const act = decideTap({
+      type: type, sinceTouchMs: Date.now() - lastTouchEnd, target: tapTargetKind(el),
+      sleeping: !!sleeping, uiVisible: body.classList.contains('ui-visible'),
+      overlayOpen: !$('fxPanel').hidden || !$('info').hidden
+    });
+    if (act === 'keep') { const h = $('hud'), p = $('fxPanel'); if ((h && h.contains(el)) || (p && p.contains(el))) showUi(); }
+    else if (act === 'unlock') preUnlockAudio();
+    else if (act === 'close') { closeInfo(); closeFxPanel(true); hideUi(); }
+    else if (act === 'hide') hideUi();
+    else if (act === 'show') showUi();
+    return act;
   }
   function openInfo() { closeFxPanel(true); $('info').hidden = false; $('btnInfo').setAttribute('aria-expanded', 'true'); renderCredits(); $('btnInfoClose').focus(); }
   function closeInfo() { if ($('info').hidden) return; $('info').hidden = true; $('btnInfo').setAttribute('aria-expanded', 'false'); }
@@ -386,7 +608,7 @@
     $('btnStartQuiet').addEventListener('click', () => { dismissStart(); keepAwake(); });
     $('btnMusic').addEventListener('click', (e) => { e.stopPropagation(); if (sleeping) return; call(music(), 'toggleFromGesture'); dismissStart(); updateMusicUi(); showUi(); });
     $('btnNext').addEventListener('click', (e) => { e.stopPropagation(); if (sleeping) return; call(music(), 'nextFromGesture'); updateMusicUi(); showUi(); });
-    $('btnFit').addEventListener('click', (e) => { e.stopPropagation(); setFit(!body.classList.contains('fit-contain')); showUi(); });
+    $('btnFit').addEventListener('click', (e) => { e.stopPropagation(); toggleFit(); showUi(); });
     $('btnFull').addEventListener('click', (e) => { e.stopPropagation(); toggleFs(); showUi(); });
     $('btnInfo').addEventListener('click', (e) => { e.stopPropagation(); $('info').hidden ? openInfo() : closeInfo(); });
     $('btnInfoClose').addEventListener('click', () => { closeInfo(); $('btnInfo').focus(); });
@@ -406,14 +628,50 @@
       n.focus(); n.click();
     });
     $('fxPanelClose').addEventListener('click', () => { closeFxPanel(); $('btnFx').focus(); });
-    // a tap on the dark sleep screen silently pre-unlocks audio (audio.js stays
-    // muted while closed) so music can resume by itself at 09:30 after a reload
-    $('sleep').addEventListener('pointerdown', () => {
-      const s = musicState();
-      if (s && s.enabled && !s.unlocked) call(music(), 'enableFromGesture');
+    // Taps. No pointer events (absent on iOS 12). Background = stage, canvas,
+    // letterbox margins, start backdrop, sleep curtain.
+    document.addEventListener('touchstart', (e) => {
+      const t = e.touches && e.touches[0];
+      touchStartPt = t ? { x: t.clientX, y: t.clientY } : null; touchMoved = false;
+      lastBgTouchEnd = -1e9;        // a new real touch: its own click (e.g. on a HUD button) must go through
+      body.classList.remove('kbd');
+      keepAwake();
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      const t = e.touches && e.touches[0];
+      if (t && touchStartPt && (Math.abs(t.clientX - touchStartPt.x) > 12 || Math.abs(t.clientY - touchStartPt.y) > 12)) touchMoved = true;
+      const el = nodeEl(e.target);
+      // the frame never scrolls: stop rubber-banding / pinch / Safari toolbar
+      // toggling, but let the info panel and a narrow HUD scroll
+      if (e.cancelable && !(el && el.closest && el.closest('#info, #hud'))) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('touchend', (e) => {
+      const multi = e.touches && e.touches.length;
+      if (touchMoved || multi) { lastTouchEnd = Date.now(); return; }
+      const act = handleTap('touch', e);
+      lastTouchEnd = Date.now();
+      if (act !== 'keep' && act !== 'ignore') lastBgTouchEnd = lastTouchEnd;
+      // background taps: swallow the synthetic mouse events / click (ghost click
+      // onto a HUD button that just appeared) and double-tap zoom
+      if (act !== 'keep' && act !== 'ignore' && e.cancelable) e.preventDefault();
+    }, { passive: false });
+    // capture phase: if the browser still sends the synthetic click of a
+    // background tap, it must not land on a HUD button that just appeared
+    document.addEventListener('click', (e) => {
+      // (detail 0 = keyboard / programmatic click: never a ghost)
+      if (e.detail > 0 && Date.now() - lastBgTouchEnd < GHOST_MS) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); }
+    }, true);
+    document.addEventListener('click', (e) => { handleTap('click', e); });
+    document.addEventListener('mousedown', () => { body.classList.remove('kbd'); keepAwake(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') body.classList.add('kbd');
+      if (e.key === 'Escape') { closeInfo(); closeFxPanel(); } else showUi();
     });
-    document.addEventListener('pointerdown', (e) => { if (!$('hud').contains(e.target)) showUi(); keepAwake(); }, { passive: true });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeInfo(); closeFxPanel(); } else showUi(); });
+    window.addEventListener('resize', () => applyLayout(false));
+    window.addEventListener('orientationchange', () => {
+      // iOS reports the old size right after the event
+      applyLayout(false); setTimeout(() => applyLayout(false), 300); setTimeout(() => applyLayout(false), 900);
+    });
 
     window.addEventListener('officeweatherchange', (e) => { wx = e.detail || wx; renderWeather(); applyFx(); });
     window.addEventListener('officemusicchange', () => { updateMusicUi(); updateStartOverlay(); });
@@ -423,10 +681,10 @@
     window.addEventListener('load', late);
 
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) { applySchedule(false); renderClock(); keepAwake(); }
+      if (!document.hidden) { applyLayout(false); applySchedule(false); renderClock(); keepAwake(); checkForUpdate(false); }
       applyFx();
     });
-    window.addEventListener('pageshow', () => applySchedule(false));
+    window.addEventListener('pageshow', () => { applyLayout(false); applySchedule(false); });
   }
 
   // ---------- test hooks ----------
@@ -444,6 +702,10 @@
     isSleepAt: isSleepAt,
     nextBoundary: nextBoundary,
     now: now,
+    computeLayout: computeLayout,
+    decideTap: decideTap,
+    layout: () => applyLayout(false),
+    tap: (type, target) => handleTap(type || 'click', { target: target || $('stage') }),
     getState: () => window.__dash.state()
   };
   // read-only QA snapshot: officeOpen === frame awake (Mon-Fri 09:30-18:00 KST),
@@ -461,7 +723,9 @@
                         precipHours: wx.precipHours, precipFrom: wx.precipFrom, basisTime: wx.basisTime, wind: wx.wind,
                         fetchedAt: wx.fetchedAt, validTime: wx.validTime, error: wx.error, place: wx.place || null } : null,
         weatherTest: wxTest, fxMode: p.mode, realFxMode: p.realMode, fxActive: p.active, isDay: p.isDay, wind: p.wind,
-        fxLoaded: !!fx(), musicLoaded: !!music(), music: musicState()
+        fxLoaded: !!fx(), musicLoaded: !!music(), music: musicState(),
+        build: BUILD, uiVisible: body.classList.contains('ui-visible'), updateReady: updateReady,
+        layout: lay ? { mode: lay.mode, forced: lay.forced, fitPref: fitPref, vw: lay.w, vh: lay.h, sw: Math.round(lay.sw), sh: Math.round(lay.sh) } : null
       };
     }
   });
@@ -470,11 +734,21 @@
   function boot() {
     const q = new URLSearchParams(location.search);
     if (q.get('testAt')) { const t = Date.parse(q.get('testAt')); if (!isNaN(t)) offset = t - Date.now(); }
+    if (reloadStaleShellOnce()) return;
+    // v11 saved 'cover' stays saved (16:9 screens), but computeLayout forces
+    // contain on 4:3-family screens regardless
     let fit = null; try { fit = localStorage.getItem('pochua.fit'); } catch (e) { /* ignore */ }
-    setFit(fit === 'contain');
+    fitPref = fit === 'contain' ? 'contain' : 'cover';
+    applyLayout(true);
     bind();
     const img = $('scene');
-    const ready = () => { $('stage').classList.add('ready'); };
+    const ready = () => {
+      $('stage').classList.add('ready');
+      // blurred margin backdrop = whatever image the browser actually loaded
+      // (iOS 12 picks the JPEG because it has no WebP)
+      const src = img.currentSrc || img.src, bg = $('bg');
+      if (src && bg && img.naturalWidth) bg.style.backgroundImage = 'url("' + src.replace(/"/g, '%22') + '")';
+    };
     if (img.complete && img.naturalWidth) ready(); else { img.addEventListener('load', ready); img.addEventListener('error', ready); }
     body.classList.remove('booting'); body.classList.add('ready');
     setWeatherTest(null, true);
@@ -483,9 +757,8 @@
     renderWeather();
     if (window.OfficeWeather) window.OfficeWeather.start();
     else { wx = { status: 'error', error: 'weather.js missing' }; renderWeather(); }
-    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-      navigator.serviceWorker.register('sw.js').catch((e) => console.warn('[office] sw', e));
-    }
+    setupServiceWorker();
+    announceUpgrade();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

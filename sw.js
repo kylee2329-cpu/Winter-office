@@ -1,33 +1,40 @@
 /* Pochua lake greenhouse office frame: service worker.
    Same path/scope as the previous Winter Studio worker (./sw.js, scope ./),
    so already-installed frames upgrade in place. The new VERSION removes every
-   old cache, including winter-studio-v1..v7 and pochua-greenhouse-v1..v10.
-   v11: location weather. The new js/weather.js deletes the v10 Gwanggyo
-   localStorage forecast, so a default (송파) screen never shows it.
-   - app shell: cache first (versioned)
-   - js/* and css/*: network first, cached fallback offline
+   old cache, including winter-studio-v1..v7 and pochua-greenhouse-v1..v11.
+   v12: iPad mini 2 / iOS 12 fixes (forced whole-picture view on 4:3, touch
+   taps, old-WebKit CSS). css/js are revisioned in index.html (?v=12), so a
+   frame that relaunches after the deploy can never mix a fresh index.html
+   with a stale script from the HTTP cache.
+   - navigation (index.html): network first, cached copy offline
+   - js/* and css/*: network first, cached fallback offline (also matches the
+     unrevisioned URLs an old v11 index.html asks for)
+   - other app-shell files: cache first (versioned cache)
    - audio/video and Range requests: never intercepted
    - cross-origin (api.met.no weather, api.bigdatacloud.net region name):
      never intercepted or cached here; weather.js keeps its own per-place
      localStorage cache and honours MET's Expires header.
+   Old Safari (iOS 12): no navigation preload, and a redirected response is
+   never cached as index.html (Safari refuses redirected navigation replies).
 */
-const VERSION = 'pochua-greenhouse-v11';
+const VERSION = 'pochua-greenhouse-v12';
+const REV = '12';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/style.css',
+  './css/style.css?v=' + REV,
+  './effects.js?v=' + REV,
+  './js/audio.js?v=' + REV,
+  './js/weather.js?v=' + REV,
+  './js/app.js?v=' + REV,
   './assets/greenhouse.webp',
   './assets/greenhouse-1280.webp',
   './assets/greenhouse.jpg',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/icon-maskable-512.png',
-  './assets/apple-touch-icon.png',
-  './effects.js',
-  './js/audio.js',
-  './js/weather.js',
-  './js/app.js'
+  './assets/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -39,16 +46,36 @@ self.addEventListener('install', (event) => {
   );
 });
 
+// builds up to v11 have no update prompt: a frame still showing one of them
+// is reloaded once onto v12 where the browser allows it (WindowClient.navigate;
+// iOS 12 lacks it, so there the next app relaunch picks v12 up)
+const NO_UPDATE_UI = /^(winter-studio-v\d+|pochua-greenhouse-v([1-9]|1[01]))$/;
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  let fromOld = false;
+  const done = caches.keys()
+    .then((keys) => { fromOld = keys.some((k) => NO_UPDATE_UI.test(k)); return Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))); })
+    .then(() => self.clients.claim());
+  event.waitUntil(done);
+  // NOT inside waitUntil: the reload's own fetch event waits for activation to
+  // finish, so awaiting navigate() here would deadlock the page
+  done.then(() => new Promise((r) => setTimeout(r, 50))).then(() => reloadOldFrames(fromOld)).catch(() => {});
+});
+function reloadOldFrames(fromOld) {
+  if (!fromOld || !self.clients || !self.clients.matchAll) return undefined;
+  return self.clients.matchAll({ type: 'window' }).then((list) => Promise.all(list.map((c) => {
+    if (typeof c.navigate !== 'function') return undefined;
+    return c.navigate(c.url).catch(() => {});
+  })));
+}
+
+self.addEventListener('message', (event) => {
+  const d = event.data || {};
+  if (d.type === 'version' && event.source && event.source.postMessage) event.source.postMessage({ type: 'version', version: VERSION });
+  if (d.type === 'skipWaiting') self.skipWaiting();
 });
 
 function putCopy(req, res) {
-  if (res && res.ok && res.type === 'basic') {
+  if (res && res.ok && res.type === 'basic' && !res.redirected) {
     const copy = res.clone();
     caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
   }
@@ -64,9 +91,18 @@ self.addEventListener('fetch', (event) => {
   if (req.headers.get('range')) return;
 
   if (req.mode === 'navigate') {
+    // bypass the HTTP cache (GitHub Pages max-age=600) so a relaunch right
+    // after a deploy gets the new index.html; a redirected reply is never
+    // handed to a navigation (old Safari rejects it): fall back to the plain request
+    const fresh = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
+      .then((res) => (res.redirected || !res.ok ? fetch(req) : res))
+      .catch(() => fetch(req));
     event.respondWith(
-      fetch(req)
-        .then((res) => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put('./index.html', copy)).catch(() => {}); } return res; })
+      fresh
+        .then((res) => {
+          if (res.ok && !res.redirected) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put('./index.html', copy)).catch(() => {}); }
+          return res;
+        })
         .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
     );
     return;
@@ -74,8 +110,10 @@ self.addEventListener('fetch', (event) => {
 
   if (/\/(js|css)\//.test(url.pathname) || /\/effects\.js$/.test(url.pathname) || /\.webmanifest$/.test(url.pathname)) {
     event.respondWith(
-      fetch(req).then((res) => putCopy(req, res))
-        .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || new Response('', { status: 504 })))
+      // no-cache = revalidate past the HTTP cache (304 when unchanged)
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => putCopy(req, res))
+        .catch(() => caches.match(req).then((hit) => hit || caches.match(req, { ignoreSearch: true }))
+          .then((hit) => hit || new Response('', { status: 504 })))
     );
     return;
   }

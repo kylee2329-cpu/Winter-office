@@ -9,13 +9,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="포츄아 온실">
+<meta name="pochua-build" content="v12">
+<meta name="format-detection" content="telephone=no">
 <title>포츄아 호숫가 온실 · Pochua Office</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="preload" as="image" href="assets/greenhouse.webp" type="image/webp">
+<!-- iOS 12 (Safari 12) has no WebP: <picture> falls back to greenhouse.jpg -->
 <link rel="preconnect" href="https://api.met.no" crossorigin>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body class="booting">
   <div id="bg" aria-hidden="true"></div>
@@ -128,9 +131,12 @@
        3) js/weather.js          -> window.OfficeWeather
        4) js/app.js              -> clock, schedule, HUD; wires the three above.
        app.js tolerates 1) or 2) failing / loading late. -->
-  <script src="effects.js" defer></script>
-  <script src="js/audio.js" defer></script>
-  <script src="js/weather.js" defer></script>
-  <script src="js/app.js" defer></script>
+  <div id="notice" data-qa="notice" role="status" aria-live="polite" hidden></div>
+
+  <!-- ?v=12: revisioned with sw.js REV and <meta name="pochua-build"> -->
+  <script src="effects.js?v=12" defer></script>
+  <script src="js/audio.js?v=12" defer></script>
+  <script src="js/weather.js?v=12" defer></script>
+  <script src="js/app.js?v=12" defer></script>
 </body>
 </html>
