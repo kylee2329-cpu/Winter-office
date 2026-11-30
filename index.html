@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#dfe5cf">
-<meta name="description" content="포츄아 호숫가 온실 사무실 액자: 현재 위치(기본 송파) 날씨와 서울 시계, 평일 09:30–18:00 운영">
+<meta name="description" content="포츄아 호숫가 온실 사무실 액자: 현재 위치(기본 송파) 날씨와 서울 시계, 평일 09:30–17:30 운영">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="포츄아 온실">
-<meta name="pochua-build" content="v12">
+<meta name="pochua-build" content="v13">
 <meta name="format-detection" content="telephone=no">
 <title>포츄아 호숫가 온실 · Pochua Office</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -18,7 +18,7 @@
 <link rel="preload" as="image" href="assets/greenhouse.webp" type="image/webp">
 <!-- iOS 12 (Safari 12) has no WebP: <picture> falls back to greenhouse.jpg -->
 <link rel="preconnect" href="https://api.met.no" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body class="booting">
   <div id="bg" aria-hidden="true"></div>
@@ -52,7 +52,7 @@
 
   <div id="fxBadge" class="fx-badge" data-qa="fx-badge" role="status" hidden></div>
 
-  <!-- sleep curtain: everything outside Seoul Mon-Fri 09:30-18:00 -->
+  <!-- sleep curtain: everything outside Seoul Mon-Fri 09:30-17:30 -->
   <section id="sleep" data-qa="sleep" aria-hidden="true" aria-label="수면 모드">
     <div class="sleep-inner">
       <div class="sleep-time" id="sleepTime">--:--</div>
@@ -85,7 +85,7 @@
   <!-- manual weather test: changes only the look of the effects layer -->
   <section id="fxPanel" data-qa="fx-panel" hidden aria-labelledby="fxPanelTitle">
     <h2 id="fxPanelTitle">날씨 테스트</h2>
-    <p class="fx-hint">화면 효과만 바꿔 보는 모의 테스트예요. 수면 시간(평일 18:00~09:30, 토·일)에는 켜지지 않아요.</p>
+    <p class="fx-hint">화면 효과만 바꿔 보는 모의 테스트예요. 수면 시간(평일 17:30~09:30, 토·일)에는 켜지지 않아요.</p>
     <div role="radiogroup" aria-labelledby="fxPanelTitle" class="fx-grid">
       <button type="button" role="radio" data-fx="auto" data-qa="fx-auto" aria-checked="true">자동 (실시간)</button>
       <button type="button" role="radio" data-fx="sun" data-qa="fx-sun" aria-checked="false">햇살</button>
@@ -119,7 +119,7 @@
       이 기기 저장소(localStorage)에는 1 km 단위 칸 이름, 예보, 지역명만 남아요. 15분마다, 화면이 다시 보일 때 위치를 다시 확인해 기기를 옮기면 따라가요.
       다시 확인에 실패하면 이전 위치를 쓰지 않고 바로 기본 위치 송파로 바꾸며, 위치를 다시 받으면 현재 위치로 돌아와요.</p>
     <div id="musicCredits"><p>음악 출처는 음악이 준비되면 여기에 표시됩니다.</p></div>
-    <p class="info-sched">켜지는 시간: 서울 기준 월~금 09:30–18:00. 평일 18:00 이후와 토·일은 수면 모드(애니메이션·음악 꺼짐)입니다.</p>
+    <p class="info-sched">켜지는 시간: 서울 기준 월~금 09:30–17:30. 평일 17:30 이후와 토·일은 수면 모드(애니메이션·음악 꺼짐)입니다.</p>
     <button type="button" id="btnInfoClose" class="btn-text">닫기</button>
   </aside>
 
@@ -133,10 +133,10 @@
        app.js tolerates 1) or 2) failing / loading late. -->
   <div id="notice" data-qa="notice" role="status" aria-live="polite" hidden></div>
 
-  <!-- ?v=12: revisioned with sw.js REV and <meta name="pochua-build"> -->
-  <script src="effects.js?v=12" defer></script>
-  <script src="js/audio.js?v=12" defer></script>
-  <script src="js/weather.js?v=12" defer></script>
-  <script src="js/app.js?v=12" defer></script>
+  <!-- ?v=13: revisioned with sw.js REV and <meta name="pochua-build"> -->
+  <script src="effects.js?v=13" defer></script>
+  <script src="js/audio.js?v=13" defer></script>
+  <script src="js/weather.js?v=13" defer></script>
+  <script src="js/app.js?v=13" defer></script>
 </body>
 </html>

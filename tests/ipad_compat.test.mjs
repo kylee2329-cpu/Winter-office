@@ -1,4 +1,4 @@
-// v12 iPad mini 2 (iOS 12, Safari 12) QA, no dependencies:
+// v13 iPad mini 2 (iOS 12, Safari 12) QA, no dependencies:
 //   node tests/ipad_compat.test.mjs
 // 1) layout math (computeLayout from js/app.js): 4:3 + Safari toolbar heights
 //    always show the whole picture; clock/weather and the 3 shelf products
@@ -7,8 +7,8 @@
 //    after a touch is ignored, sleep stays asleep.
 // 3) static old-WebKit checks: css has no inset/min()/max()/clamp()/dvh/flex gap;
 //    js has no syntax newer than Safari 12 and no pointer-only events.
-// 4) release consistency: build v12 in index/app/sw, revisioned css/js.
-// 5) service worker v12 in a fake worker scope (old caches dropped, routing).
+// 4) release consistency: build v13 in index/app/sw, revisioned css/js.
+// 5) service worker v13 in a fake worker scope (old caches dropped, routing).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -193,15 +193,15 @@ const html = read('index.html');
 const sw = read('sw.js');
 const BUILD = (app.match(/const BUILD = '(v\d+)'/) || [])[1];
 const REV = (sw.match(/const REV = '(\d+)'/) || [])[1];
-ok(BUILD === 'v12', 'app.js BUILD v12');
-ok(/const VERSION = 'pochua-greenhouse-v12'/.test(sw) && REV === '12', 'sw.js VERSION/REV v12');
+ok(BUILD === 'v13', 'app.js BUILD v13');
+ok(/const VERSION = 'pochua-greenhouse-v13'/.test(sw) && REV === '13', 'sw.js VERSION/REV v13');
 ok(new RegExp(`<meta name="pochua-build" content="${BUILD}">`).test(html), 'index.html build meta matches app.js');
 const refs = [...html.matchAll(/(?:src|href)="((?:js\/|css\/|effects\.js)[^"]*)"/g)].map((m) => m[1]);
 ok(refs.length === 5 && refs.every((r) => r.endsWith('?v=' + REV)), 'index.html css/js revisioned ?v=' + REV + ' (' + refs.join(' ') + ')');
 for (const r of refs) ok(sw.includes("'./" + r.replace('?v=' + REV, "?v=' + REV")), 'sw precaches ' + r);
 ok(/id="notice"/.test(html), 'index.html has the notice slot');
 { // v11 behaviour kept: weather/location + schedule + music untouched
-  ok(/const OPEN_FROM = \(9 \* 60 \+ 30\) \* 60000;/.test(app) && /const OPEN_TO = 18 \* 60 \* 60000;/.test(app), 'schedule 09:30-18:00 kept');
+  ok(/const OPEN_FROM = \(9 \* 60 \+ 30\) \* 60000;/.test(app) && /const OPEN_TO = \(17 \* 60 \+ 30\) \* 60000;/.test(app), 'schedule 09:30-17:30');
   ok(/OfficeWeather\.start\(\)/.test(app) && /setOfficeOpen', !s\)/.test(app), 'weather start + music schedule kept');
 }
 
@@ -257,12 +257,13 @@ async function swSim() {
   let wait;
   listeners.install({ waitUntil: (p) => { wait = p; } }); await wait;
   ok(self.skipped, 'sw: skipWaiting on install');
-  ok(store.get('pochua-greenhouse-v12').has(norm('./js/app.js?v=12')), 'sw: precached revisioned app.js');
+  ok(store.get('pochua-greenhouse-v13').has(norm('./js/app.js?v=13')), 'sw: precached revisioned app.js');
   listeners.activate({ waitUntil: (p) => { wait = p; } }); await wait; await new Promise((r) => setTimeout(r, 120));
-  ok(self.claimed && [...store.keys()].join() === 'pochua-greenhouse-v12', 'sw: v11 + winter-studio caches deleted, clients claimed');
-  ok(self.navigated === 'https://kylee2329-cpu.github.io/Winter-office/', 'sw: a v11 frame (no update UI) is reloaded onto v12 where navigate() exists');
+  ok(self.claimed && [...store.keys()].join() === 'pochua-greenhouse-v13', 'sw: v11 + winter-studio caches deleted, clients claimed');
+  ok(self.navigated === 'https://kylee2329-cpu.github.io/Winter-office/', 'sw: a v11 frame (no update UI) is reloaded onto v13 where navigate() exists');
+  store.set('pochua-greenhouse-v12', new Map());
   self.navigated = null; listeners.activate({ waitUntil: (p) => { wait = p; } }); await wait; await new Promise((r) => setTimeout(r, 120));
-  ok(self.navigated === null, 'sw: later activations (v12+ has its own prompt) never force a reload');
+  ok(self.navigated === null && !store.has('pochua-greenhouse-v12'), 'sw: later activations (v12+ has its own prompt) never force a reload');
   ok(!/waitUntil\([^)]*navigate/.test(sw) && /done\.then\([\s\S]*reloadOldFrames/.test(sw), 'sw: navigate() runs after activation (no activate/fetch deadlock)');
   const fire = (u, mode, hdrRange) => {
     let resp = null;
@@ -279,7 +280,7 @@ async function swSim() {
   const navOff = await fire('./', 'navigate');
   ok(navOff && navOff.body, 'sw: navigation offline -> cached index');
   const jsOld = await fire('./js/app.js');          // an old v11 index.html asks without ?v=
-  ok(jsOld && /app\.js\?v=12/.test(jsOld.url || jsOld.body), 'sw: unrevisioned js offline -> v12 copy (ignoreSearch)');
+  ok(jsOld && /app\.js\?v=13/.test(jsOld.url || jsOld.body), 'sw: unrevisioned js offline -> v13 copy (ignoreSearch)');
   online = true;
 }
 await swSim();

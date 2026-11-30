@@ -1,4 +1,4 @@
-/* Pochua lake greenhouse office frame (v12)
+/* Pochua lake greenhouse office frame (v13)
    One 16:9 stage (1920x1080 design units). --u = 1 design pixel on screen.
 
    Old-WebKit rule (iPad mini 2, iOS 12 Safari 12): no `inset`, no
@@ -136,7 +136,8 @@ body.ready #clock { opacity: 1; -webkit-transform: none; transform: none; }
 /* ---------- sleep curtain ---------- */
 #sleep {
   position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20;
-  background: #050608; color: rgba(178, 170, 156, .46);
+  /* A translucent charcoal veil leaves the blurred lake just visible. */
+  background: rgba(3, 5, 8, .89); color: #68696a;
   display: -webkit-box; display: -webkit-flex; display: flex;
   -webkit-box-align: center; -webkit-align-items: center; align-items: center;
   -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
@@ -144,6 +145,8 @@ body.ready #clock { opacity: 1; -webkit-transform: none; transform: none; }
   -webkit-transition: opacity 1.4s var(--ease), visibility 0s linear 1.4s;
   transition: opacity 1.4s var(--ease), visibility 0s linear 1.4s;
 }
+/* Filter the existing scene, not the clock. Works without backdrop-filter. */
+body.sleeping #stageWrap { -webkit-filter: blur(17px) saturate(.26); filter: blur(17px) saturate(.26); }
 body.sleeping #sleep { opacity: 1; visibility: visible; -webkit-transition: opacity 1.4s var(--ease), visibility 0s; transition: opacity 1.4s var(--ease), visibility 0s; }
 .sleep-inner { text-align: center; font-variant-numeric: tabular-nums; }
 .sleep-time { font-size: 16vmin; font-weight: 300; letter-spacing: -.02em; line-height: 1; }

@@ -41,17 +41,17 @@ const S = (iso) => isSleepAt(Date.parse(iso));
 
 const cases = [
   ['2026-11-30T09:29:59.999+09:00', false], ['2026-11-30T09:30:00.000+09:00', true],
-  ['2026-11-30T17:59:59.999+09:00', true],  ['2026-11-30T18:00:00.000+09:00', false],
+  ['2026-11-30T17:29:59.999+09:00', true],  ['2026-11-30T17:30:00.000+09:00', false],
   ['2026-11-30T00:00:00+09:00', false], ['2026-11-30T23:59:59+09:00', false],
   ['2026-12-01T12:00:00+09:00', true], ['2026-12-02T12:00:00+09:00', true],
-  ['2026-12-03T12:00:00+09:00', true], ['2026-12-04T17:59:59+09:00', true],
-  ['2026-12-04T18:00:00+09:00', false], ['2026-12-05T12:00:00+09:00', false], // Sat
+  ['2026-12-03T12:00:00+09:00', true], ['2026-12-04T17:29:59+09:00', true],
+  ['2026-12-04T17:30:00+09:00', false], ['2026-12-05T12:00:00+09:00', false], // Sat
   ['2026-12-06T12:00:00+09:00', false], // Sun
   ['2026-11-30T00:30:00Z', true],       // = Mon 09:30 KST
   ['2026-11-30T00:29:59Z', false],
   ['2026-11-29T23:59:00Z', false],      // Sun UTC, Mon 08:59 KST
-  ['2026-12-04T08:59:59Z', true],       // Fri 17:59:59 KST
-  ['2026-12-04T09:00:00Z', false],
+  ['2026-12-04T08:29:59Z', true],       // Fri 17:29:59 KST
+  ['2026-12-04T08:30:00Z', false],
   ['2026-12-31T12:00:00+09:00', true], ['2027-01-01T12:00:00+09:00', true] // Fri, no holiday rule
 ];
 // table lists AWAKE (office open) expectations; sleep is the inverse
@@ -59,8 +59,8 @@ for (const [iso, want] of cases) ok(S(iso) === !want, `awake ${iso} -> ${want}`)
 
 const NB = (iso) => new Date(nextBoundary(Date.parse(iso))).toISOString();
 ok(NB('2026-11-30T03:00:00+09:00') === '2026-11-30T00:30:00.000Z', 'next boundary Mon early -> Mon 09:30');
-ok(NB('2026-11-30T09:30:00+09:00') === '2026-11-30T09:00:00.000Z', 'next boundary at 09:30 -> 18:00');
-ok(NB('2026-12-04T18:00:00+09:00') === '2026-12-07T00:30:00.000Z', 'next boundary Fri 18:00 -> Mon 09:30');
+ok(NB('2026-11-30T09:30:00+09:00') === '2026-11-30T08:30:00.000Z', 'next boundary at 09:30 -> 17:30');
+ok(NB('2026-12-04T17:30:00+09:00') === '2026-12-07T00:30:00.000Z', 'next boundary Fri 17:30 -> Mon 09:30');
 ok(NB('2026-12-05T10:00:00+09:00') === '2026-12-07T00:30:00.000Z', 'next boundary Sat -> Mon 09:30');
 // sweep: every minute for 2 weeks, the boundary is exactly where the state flips
 let t = Date.parse('2026-11-29T00:00:00+09:00'); const end = t + 14 * 86400000; let flips = 0, bad = 0;

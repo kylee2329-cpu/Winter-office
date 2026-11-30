@@ -1,9 +1,10 @@
 /* Pochua lake greenhouse office frame: service worker.
    Same path/scope as the previous Winter Studio worker (./sw.js, scope ./),
    so already-installed frames upgrade in place. The new VERSION removes every
-   old cache, including winter-studio-v1..v7 and pochua-greenhouse-v1..v11.
-   v12: iPad mini 2 / iOS 12 fixes (forced whole-picture view on 4:3, touch
-   taps, old-WebKit CSS). css/js are revisioned in index.html (?v=12), so a
+   old cache, including winter-studio-v1..v7 and pochua-greenhouse-v1..v12.
+   v13: 17:30 Seoul close and softly dimmed, blurred sleep scene.
+   Retains v12: iPad mini 2 / iOS 12 fixes (forced whole-picture view on 4:3, touch
+   taps, old-WebKit CSS). css/js are revisioned in index.html (?v=13), so a
    frame that relaunches after the deploy can never mix a fresh index.html
    with a stale script from the HTTP cache.
    - navigation (index.html): network first, cached copy offline
@@ -17,8 +18,8 @@
    Old Safari (iOS 12): no navigation preload, and a redirected response is
    never cached as index.html (Safari refuses redirected navigation replies).
 */
-const VERSION = 'pochua-greenhouse-v12';
-const REV = '12';
+const VERSION = 'pochua-greenhouse-v13';
+const REV = '13';
 const SHELL = [
   './',
   './index.html',
@@ -47,8 +48,8 @@ self.addEventListener('install', (event) => {
 });
 
 // builds up to v11 have no update prompt: a frame still showing one of them
-// is reloaded once onto v12 where the browser allows it (WindowClient.navigate;
-// iOS 12 lacks it, so there the next app relaunch picks v12 up)
+// is reloaded once onto v13 where the browser allows it (WindowClient.navigate;
+// iOS 12 lacks it, so there the next app relaunch picks v13 up)
 const NO_UPDATE_UI = /^(winter-studio-v\d+|pochua-greenhouse-v([1-9]|1[01]))$/;
 self.addEventListener('activate', (event) => {
   let fromOld = false;

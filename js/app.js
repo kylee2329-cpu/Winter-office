@@ -8,8 +8,8 @@
    and re-applied when they show up late (window 'load' + 'greenhousefxready' /
    'officemusicready' events if those modules fire them).
 
-   Awake (office open): Asia/Seoul (UTC+9, no DST) Monday-Friday [09:30:00, 18:00:00).
-   Sleep mode: every other moment (weekday 18:00-09:30, all Saturday/Sunday).
+   Awake (office open): Asia/Seoul (UTC+9, no DST) Monday-Friday [09:30:00, 17:30:00).
+   Sleep mode: every other moment (weekday 17:30-09:30, all Saturday/Sunday).
    Evaluated from the absolute clock, not the device time zone.
    The manual weather test only changes the effect LOOK; it never wakes the
    frame or the music during sleep (it is reset and disabled while asleep).
@@ -27,7 +27,7 @@
      so taps come from touchend (+ click for mouse). One tap shows the
      controls, the next tap (or 4 s) hides them; the synthetic click that
      follows a touch is ignored (decideTap), so nothing toggles twice.
-   - Service worker v12 + revisioned css/js (?v=12); an update found while
+   - Service worker v13 + revisioned css/js (?v=13); an update found while
      running is offered on screen and applied automatically during sleep.
 
    QA hooks:
@@ -41,9 +41,9 @@
 
   const H = 3600000, DAY = 86400000, KST = 9 * H;
   const OPEN_FROM = (9 * 60 + 30) * 60000;    // 09:30 wake
-  const OPEN_TO = 18 * 60 * 60000;            // 18:00 sleep
+  const OPEN_TO = (17 * 60 + 30) * 60000;            // 17:30 sleep
   const UI_MS = 4000;
-  const BUILD = 'v12';
+  const BUILD = 'v13';
   const SAFE_ASPECT = 1.7;      // below this (4:3, 3:2, 16:10, Safari toolbars) the whole picture is forced
   const GHOST_MS = 800;         // a click this soon after a touch is the browser's synthetic copy
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -61,7 +61,7 @@
              h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds(),
              msOfDay: ((ms + KST) % DAY + DAY) % DAY };
   }
-  // awake (office open) = Mon-Fri [09:30, 18:00) Seoul; everything else sleeps
+  // awake (office open) = Mon-Fri [09:30, 17:30) Seoul; everything else sleeps
   function isAwakeAt(ms) {
     const k = kst(ms);
     return k.dow >= 1 && k.dow <= 5 && k.msOfDay >= OPEN_FROM && k.msOfDay < OPEN_TO;
@@ -117,7 +117,7 @@
     const k = kst(ms);
     if (k.dow === 0 || k.dow === 6) return 'weekend';
     if (k.msOfDay < OPEN_FROM) return 'before-0930';
-    if (k.msOfDay >= OPEN_TO) return 'after-1800';
+    if (k.msOfDay >= OPEN_TO) return 'after-1730';
     return 'weekday-office-hours';
   }
 
@@ -493,7 +493,7 @@
   }
   function hideNotice() { clearTimeout(noticeTimer); const n = $('notice'); if (n) n.hidden = true; }
 
-  // ---------- updates (service worker v12) ----------
+  // ---------- updates (service worker v13) ----------
   let swReg = null, updateReady = false, lastSwCheck = 0;
   function checkForUpdate(force) {
     if (!swReg || typeof swReg.update !== 'function') return;
@@ -528,7 +528,7 @@
     setInterval(() => checkForUpdate(false), 60 * 60000);
   }
   // index.html and app.js must be the same build; an old cached index.html
-  // loading this script is reloaded once (network-first) to pick up v12
+  // loading this script is reloaded once (network-first) to pick up v13
   function shellIsStale() {
     const m = document.querySelector('meta[name="pochua-build"]');
     return !m || m.getAttribute('content') !== BUILD;
@@ -708,7 +708,7 @@
     tap: (type, target) => handleTap(type || 'click', { target: target || $('stage') }),
     getState: () => window.__dash.state()
   };
-  // read-only QA snapshot: officeOpen === frame awake (Mon-Fri 09:30-18:00 KST),
+  // read-only QA snapshot: officeOpen === frame awake (Mon-Fri 09:30-17:30 KST),
   // same meaning as OfficeMusic.setOfficeOpen
   window.__dash = Object.freeze({
     state: () => {
