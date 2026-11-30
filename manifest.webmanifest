@@ -1,7 +1,7 @@
 {
-  "name": "겨울 스튜디오 · Winter Studio",
-  "short_name": "겨울 스튜디오",
-  "description": "눈 내리는 겨울 스튜디오 영상과 맑은 첼로·바이올린 현악 연주로 만드는 탁상용 디지털 액자",
+  "name": "포츄아 호숫가 온실 · Pochua Office",
+  "short_name": "포츄아 온실",
+  "description": "포츄아 호숫가 온실 사무실 액자: 광교·영통 날씨와 시계, 업무시간 수면 모드",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
@@ -9,14 +9,15 @@
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone", "minimal-ui"],
   "orientation": "landscape-primary",
-  "background_color": "#07080a",
-  "theme_color": "#07080a",
+  "background_color": "#e4e7d6",
+  "theme_color": "#dfe5cf",
   "icons": [
     { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "categories": ["lifestyle", "entertainment"],
+  "categories": ["lifestyle", "business"],
   "screenshots": [
-    { "src": "assets/studio.jpg", "sizes": "1672x941", "type": "image/jpeg", "form_factor": "wide" }
+    { "src": "assets/greenhouse.jpg", "sizes": "1920x1080", "type": "image/jpeg", "form_factor": "wide" }
   ]
 }

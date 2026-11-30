@@ -1,0 +1,237 @@
+/* Pochua lake greenhouse office frame
+   One 16:9 stage (1920x1080 design units). --u = 1 design pixel on screen. */
+:root {
+  --vw: 100vw;
+  --vh: 100vh;
+  --ink: #3d5634;           /* deep leaf green, matches the approved concept */
+  --ink-soft: #5d7151;
+  --glass: rgba(250, 248, 236, .72);
+  --glass-line: rgba(61, 86, 52, .18);
+  --focus: #c2185b;         /* pochua pink-red, high contrast on the light wall */
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --sw: max(var(--vw), calc(var(--vh) * 16 / 9));   /* cover */
+}
+@supports (height: 100dvh) {
+  :root { --vh: 100dvh; --vw: 100dvw; }
+}
+body.fit-contain { --sw: min(var(--vw), calc(var(--vh) * 16 / 9)); }
+:root, body { --u: calc(var(--sw) / 1920); --sh: calc(var(--sw) * 9 / 16); }
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #e4e7d6; color: var(--ink);
+  font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+}
+[hidden] { display: none !important; }
+
+#bg {
+  position: fixed; inset: -6%; z-index: 0;
+  background: #e4e7d6 url("../assets/greenhouse-1280.webp") center/cover no-repeat;
+  filter: blur(36px) saturate(1.05);
+  transform: scale(1.1);
+}
+
+/* ---------- stage ---------- */
+#stageWrap {
+  position: fixed; inset: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+#stage {
+  position: relative; flex: 0 0 auto;
+  width: var(--sw); height: var(--sh);
+}
+#stage picture, #stage img, #stage canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+}
+#stage img {
+  object-fit: cover; opacity: 0;
+  transition: opacity .8s var(--ease);
+  -webkit-user-drag: none;
+}
+#stage.ready img { opacity: 1; }
+#stage canvas { pointer-events: none; }
+
+/* ---------- clock + weather (where the concept's sample text was) ---------- */
+#clock {
+  position: absolute; z-index: 3;
+  /* design position: right edge x=1815, top y=110; stays inside the visible
+     area when cover-mode crops the stage on 4:3 or 21:9 screens */
+  right: max(calc(105 * var(--u)), calc((var(--sw) - var(--vw)) / 2 + 2.5vw));
+  top: max(calc(108 * var(--u)), calc((var(--sh) - var(--vh)) / 2 + 2.5vh));
+  text-align: right;
+  color: var(--ink);
+  pointer-events: none;
+  text-shadow: 0 1px 0 rgba(255, 255, 248, .55), 0 0 calc(18 * var(--u)) rgba(255, 252, 238, .55);
+  font-variant-numeric: tabular-nums;
+  opacity: 0; transform: translateY(calc(-8 * var(--u)));
+  transition: opacity .9s var(--ease), transform .9s var(--ease);
+}
+body.ready #clock { opacity: 1; transform: none; }
+.clock-time {
+  display: block;
+  font-size: max(44px, calc(176 * var(--u)));
+  font-weight: 600; line-height: .92; letter-spacing: -.02em;
+}
+.clock-date { letter-spacing: .02em; }
+#wxSub:not(:empty)::before { content: " · "; }
+.weather {
+  margin-top: calc(16 * var(--u));
+  display: inline-flex; align-items: center; justify-content: flex-end;
+  gap: calc(14 * var(--u));
+  font-size: max(17px, calc(42 * var(--u)));
+  font-weight: 600; line-height: 1.15;
+}
+.wx-icon { display: inline-flex; width: 1.15em; height: 1.15em; flex: 0 0 auto; }
+.wx-icon svg { width: 100%; height: 100%; }
+.wx-sep { margin: 0 .12em; opacity: .7; }
+.wx-temp { margin-left: .25em; }
+.wx-sub {
+  margin-top: calc(6 * var(--u));
+  font-size: max(12px, calc(23 * var(--u)));
+  font-weight: 500; color: var(--ink-soft); min-height: 1.2em;
+}
+.weather[data-state="error"] #wxSky, .weather[data-state="stale"] .wx-temp { opacity: .75; }
+
+#attrib {
+  position: fixed; z-index: 4;
+  right: max(10px, env(safe-area-inset-right, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px));
+  font-size: 11px; opacity: .78;
+}
+#attrib a { color: #33452c; text-decoration: none; background: rgba(250, 248, 236, .55); padding: 2px 7px; border-radius: 8px; }
+
+/* ---------- sleep curtain ---------- */
+#sleep {
+  position: fixed; inset: 0; z-index: 20;
+  background: #050608; color: rgba(178, 170, 156, .46);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; visibility: hidden;
+  transition: opacity 1.4s var(--ease), visibility 0s linear 1.4s;
+}
+body.sleeping #sleep { opacity: 1; visibility: visible; transition: opacity 1.4s var(--ease), visibility 0s; }
+.sleep-inner { text-align: center; font-variant-numeric: tabular-nums; }
+.sleep-time { font-size: min(16vmin, 150px); font-weight: 300; letter-spacing: -.02em; line-height: 1; }
+.sleep-weather { margin-top: 2vmin; font-size: min(3.6vmin, 30px); }
+.sleep-note { margin-top: 1.6vmin; font-size: min(2.8vmin, 22px); opacity: .8; }
+body.sleeping #clock, body.sleeping #attrib { visibility: hidden; }
+
+/* ---------- start overlay ---------- */
+#start {
+  /* below the HUD (10) so a tap that reveals the controls keeps them usable */
+  position: fixed; inset: 0; z-index: 9;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(40, 52, 34, .18);
+}
+.start-card {
+  text-align: center; padding: 30px 36px 22px; border-radius: 26px;
+  background: var(--glass); border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 20px 50px rgba(30, 40, 25, .25);
+  max-width: min(90vw, 460px);
+}
+.start-card h1 { margin: 0 0 6px; font-size: 24px; color: var(--ink); }
+.start-card p { margin: 0 0 18px; color: #4b5d42; font-size: 16px; }
+.btn-primary {
+  display: block; width: 100%; min-height: 52px; border: 0; border-radius: 16px;
+  background: #c2185b; color: #fff; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+}
+.btn-text {
+  margin-top: 10px; min-height: 44px; padding: 0 14px; border: 0; background: transparent;
+  color: #3d5634; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer;
+}
+
+/* ---------- HUD ---------- */
+#hud {
+  position: fixed; z-index: 10; left: 50%;
+  bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+  display: flex; align-items: center; gap: 6px; padding: 8px;
+  border-radius: 22px; background: var(--glass); border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 14px 36px rgba(30, 40, 25, .22);
+  transform: translate(-50%, 18px); opacity: 0; pointer-events: none;
+  transition: opacity .35s var(--ease), transform .35s var(--ease);
+}
+body.ui-visible #hud, #hud:focus-within { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+#hud button {
+  min-width: 56px; min-height: 52px; padding: 4px 10px; border: 0; border-radius: 15px;
+  background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+}
+#hud button > span:first-child { font-size: 20px; line-height: 1; }
+#hud .lbl { font-size: 11px; font-weight: 600; }
+#hud button[aria-pressed="true"] { background: rgba(194, 24, 91, .12); color: #a3134c; }
+#hud button:disabled { opacity: .4; cursor: default; }
+.now-playing { max-width: 30vw; padding: 0 8px; font-size: 12px; color: #4b5d42; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.now-playing:empty { display: none; }
+
+#info {
+  position: fixed; z-index: 12; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(92vw, 560px); max-height: 80vh; overflow: auto;
+  padding: 22px 26px 14px; border-radius: 22px;
+  background: rgba(252, 251, 244, .96); color: #2f3f29; border: 1px solid var(--glass-line);
+  box-shadow: 0 20px 50px rgba(30, 40, 25, .3);
+  font-size: 14px; line-height: 1.55; -webkit-user-select: text; user-select: text;
+}
+#info h2 { margin: 0 0 8px; font-size: 18px; }
+#info a { color: #a3134c; }
+#info ul { padding-left: 18px; margin: 4px 0 8px; }
+
+/* ---------- weather test ---------- */
+.fx-badge {
+  position: fixed; z-index: 9; left: 50%; transform: translateX(-50%);
+  top: max(14px, calc(env(safe-area-inset-top, 0px) + 10px));
+  box-shadow: 0 8px 24px rgba(120, 10, 50, .25);
+  padding: 4px 12px; border-radius: 999px;
+  font-size: 16px; font-weight: 700;
+  background: #c2185b; color: #fff; text-shadow: none;
+}
+#fxPanel {
+  position: fixed; z-index: 11; left: 50%;
+  bottom: max(96px, calc(env(safe-area-inset-bottom, 0px) + 90px));
+  transform: translateX(-50%);
+  width: min(94vw, 600px); padding: 16px 18px 8px; border-radius: 22px;
+  background: rgba(252, 251, 244, .97); color: #2f3f29; border: 1px solid var(--glass-line);
+  box-shadow: 0 20px 50px rgba(30, 40, 25, .3);
+}
+#fxPanel h2 { margin: 0 0 4px; font-size: 18px; }
+.fx-hint { margin: 0 0 10px; font-size: 13px; color: #55684b; }
+.fx-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.fx-grid button {
+  min-height: 52px; border-radius: 14px; border: 1.5px solid rgba(61, 86, 52, .28);
+  background: #fff; color: #2f3f29; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.fx-grid button[data-fx="auto"] { grid-column: span 1; font-size: 14px; }
+.fx-grid button[aria-checked="true"] { background: #c2185b; border-color: #c2185b; color: #fff; }
+.fx-state { margin: 10px 0 0; font-size: 14px; font-weight: 700; color: #a3134c; }
+.fx-actions { display: flex; justify-content: space-between; }
+#hud #btnFx[aria-pressed="true"] { background: rgba(194, 24, 91, .16); color: #a3134c; }
+body.sleeping #fxPanel { display: none !important; }
+
+button:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+#sleep button:focus-visible { outline-color: #e9b8c8; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+/* portrait fallback: keep the frame usable, nudge to landscape */
+/* portrait phones/pads: the 16:9 stage is cropped hard at the sides, so the
+   clock leaves the stage grid and sits fully inside the viewport */
+@media (orientation: portrait) {
+  #clock {
+    position: fixed; left: 4vw; right: 4vw;
+    top: max(4vh, calc(env(safe-area-inset-top, 0px) + 12px));
+    text-align: center; max-width: 92vw;
+  }
+  .clock-time { font-size: min(24vw, 16vh); }
+  .weather { font-size: clamp(15px, 4.6vw, 30px); gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .wx-sub { font-size: clamp(11px, 3vw, 18px); }
+  .fx-badge { font-size: 13px; max-width: 92vw; white-space: normal; text-align: center; }
+  .fx-grid { grid-template-columns: repeat(3, 1fr); }
+  #hud { max-width: 96vw; overflow-x: auto; }
+  #hud button { min-width: 48px; padding: 4px 6px; }
+  .now-playing { display: none; }
+}

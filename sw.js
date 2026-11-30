@@ -1,28 +1,37 @@
-/* Winter Studio — service worker
-   The app shell is cached so the frame opens instantly.
-   The audio playlist (MP3, byte ranges) is always passed straight
-   through to the network: caching it would fight the browser's own
-   Range handling and eat bandwidth on every update.
+/* Pochua lake greenhouse office frame: service worker.
+   Same path/scope as the previous Winter Studio worker (./sw.js, scope ./),
+   so already-installed frames upgrade in place. The new VERSION removes every
+   old cache, including winter-studio-v1..v7.
+   - app shell: cache first (versioned)
+   - js/* and css/*: network first, cached fallback offline
+   - audio/video and Range requests: never intercepted
+   - cross-origin (api.met.no weather): never intercepted; weather.js keeps
+     its own localStorage cache and honours MET's Expires header.
 */
-const VERSION = 'winter-studio-v7';
+const VERSION = 'pochua-greenhouse-v10';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/studio.jpg',
-  './assets/window-mask.png',
+  './css/style.css',
+  './assets/greenhouse.webp',
+  './assets/greenhouse-1280.webp',
+  './assets/greenhouse.jpg',
   './assets/icon-192.png',
   './assets/icon-512.png',
+  './assets/icon-maskable-512.png',
   './assets/apple-touch-icon.png',
-  './js/scene.js',
-  './js/music.js',
+  './effects.js',
+  './js/audio.js',
+  './js/weather.js',
   './js/app.js'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(VERSION)
-      .then((cache) => cache.addAll(SHELL).catch(() => {}))
+      // add one by one so a single missing file never blocks the install
+      .then((cache) => Promise.all(SHELL.map((u) => cache.add(new Request(u, { cache: 'reload' })).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });
@@ -35,58 +44,40 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function putCopy(req, res) {
+  if (res && res.ok && res.type === 'basic') {
+    const copy = res.clone();
+    caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+  }
+  return res;
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-
-  // never intercept video or audio: byte-range playback must hit the network
-  if (/\.(mp4|webm|mp3|m4a|ogg|oga|opus)$/i.test(url.pathname)) return;
+  if (/\.(mp4|webm|mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i.test(url.pathname)) return;
   if (req.headers.get('range')) return;
 
-  // navigations: network first, fall back to the cached shell
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put('./index.html', copy)).catch(() => {});
-          return res;
-        })
+        .then((res) => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put('./index.html', copy)).catch(() => {}); } return res; })
         .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
     );
     return;
   }
 
-  // code: always try the network first (a new js/music.js shows up on the next
-  // load even without a cache-version bump), fall back to the cached copy offline
-  if (/\/js\//.test(url.pathname)) {
+  if (/\/(js|css)\//.test(url.pathname) || /\/effects\.js$/.test(url.pathname) || /\.webmanifest$/.test(url.pathname)) {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(req).then((hit) => hit || new Response('', { status: 504 })))
+      fetch(req).then((res) => putCopy(req, res))
+        .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || new Response('', { status: 504 })))
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req).then((hit) => {
-      if (hit) return hit;
-      return fetch(req).then((res) => {
-        if (res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      });
-    })
+    caches.match(req).then((hit) => hit || fetch(req).then((res) => putCopy(req, res)))
   );
 });

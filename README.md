@@ -1,56 +1,43 @@
-# 겨울 스튜디오 · Winter Studio
+# 포츄아 호숫가 온실 · Pochua Office
 
-눈 내리는 S SEOUL 겨울 스튜디오를 안드로이드 패드 탁상용 디지털 액자로 돌리는 PWA입니다.
+사무실 패드용 16:9 디지털 액자(PWA)입니다. 승인된 시안 `pochua-02-lake-greenhouse`를 배경으로 쓰고, 시안에 그려져 있던 예시 시계·날씨 문구는 그림에서 지운 뒤 실제 시각과 광교·영통 날씨로 바꿔 표시합니다.
 
-- **배경**: 새로 그린 스튜디오 그림 `assets/studio.jpg` (1672×941, 약 520 KB). 예전 46 MB 영상은 걷어내서 패드에서 곧바로 열립니다.
-- **살아 움직이는 장면** (`js/scene.js`, Canvas 2D): 그림 위에 같은 좌표계로 캔버스를 겹쳐 세 가지를 그립니다.
-  - ① 머그잔 커피 수면에서 천천히 모락모락 S자로 피어올라 사라지는 수증기
-  - ② 창밖의 거센 눈보라 — 약 600개의 눈송이를 원근 3층(잔눈 · 선명한 눈 · 앞쪽 보케)으로 나눠 그리고, 대각선 바람과 주기적인 돌풍으로 펄펄 휘날립니다. 눈은 매 프레임 `assets/window-mask.png`(정지 그림에서 추출한 유리창 알파 마스크)로 `destination-in` 합성해 **창틀·기둥·난간·램프·화분·소파·책상에는 단 1픽셀도 닿지 않습니다**. 마스크는 `tools/build_window_mask.py`로 다시 만들 수 있습니다
-  - ③ 벽난로의 은은한 앰버빛 호흡과 위로 떠오르는 작은 불티
-  - 그림과 캔버스가 한 개의 16:9 스테이지 안에 있어 화면 비율이 달라도 위치가 어긋나지 않습니다 (`cover` / `contain` 토글).
-- **음악**: 실제 연주자가 녹음한 현악·실내악 플레이리스트 10곡(총 40분 22초, 54 MB)을 `<audio>` 플레이리스트로 무한 반복합니다. 비발디〈겨울〉라르고 → 바흐〈G선상의 아리아〉 → 생상스〈백조〉 → 바흐 무반주 첼로 모음곡 1번 프렐류드 → 마스네〈타이스의 명상곡〉(바이올린·피아노) → 그리그〈오제의 죽음〉(현악 합주) → 수크〈성 바츨라프 명상곡〉(4중주) → 드보르자크〈로만자〉(4중주) → 파헬벨〈캐논〉(미 공군 현악대) → 하이든〈종달새〉아다지오(4중주). 열 곡 모두 퍼블릭 도메인/CC 음원이고 −20 LUFS·트루피크 −2 dBTP로 음량을 맞췄으며(160 kbps MP3, 44.1 kHz 스테레오), 곡이 바뀔 때 2.6초 페이드아웃 → 2.2초 페이드인으로 부드럽게 넘어갑니다. 출처·라이선스는 `assets/audio/CREDITS.md`.
-- **액자 UX**: 화면 꽉 채우기 / 비율 유지 토글, 전체화면, 좌측 상단 반투명 시간·날씨 위젯(Open-Meteo 광교 현재 기온·날씨, 15분마다 갱신, 오프라인에서는 시간만) — 패드 액자를 멀리 두고 봐도 읽히도록 **글씨를 2배(시계 80px·날짜 25px)로 키웠습니다**. 화면 꺼짐 방지(Wake Lock), 터치 시 4초만 나타나는 플로팅 컨트롤. 재생/일시정지 버튼 하나가 장면과 음악을 함께 멈추고 함께 다시 켭니다.
-- **하루 자동 시간표 (기본 켜짐)**: 기기 로컬 시간 기준 네 구간으로 알아서 바뀝니다.  
-  · **01:00–07:30 수면** — 스튜디오·눈·김·벽난로를 `#050608` 다크 커튼으로 완전히 덮고, 화면 가운데에 저휘도 웜그레이 시계(+날짜·날씨)만. 음악 정지, 캔버스 정지(배터리 절약).  
-  · **07:30–09:30 모닝** — 환한 겨울 스튜디오로 부드럽게 걷히고 음악이 자동으로 다시 켜지며, 기본 볼륨의 **1.35배(최소 0.85, 최대 1.0)**로 조금 크게 부릅니다("모닝 부스트").  
-  · **09:30–22:00 외출·절전** — 집을 비우는 시간이라 화면을 거의 끈 것처럼(`#040509`) 아주 어둡게, 구석에 시계만 희미하게. 음악·캔버스 정지.  
-  · **22:00–01:00 밤 감상** — 환한 스튜디오와 큰 시계, 음악은 사용자가 맞춘 기본 볼륨 그대로.  
-  경계(01:00·07:30·09:30·22:00)는 그 시각에 정확히 맞춰 자동 전환되고, 화면이 꺼져 있다 켜질 때·앱이 다시 보일 때도 현재 구간으로 맞춥니다. 어두운 구간에서 HUD의 재생(▶)이나 음악 버튼을 누르면 **그 구간만 잠시 시간표를 벗어나** 스튜디오·음악을 바로 볼 수 있고, 다음 경계에서 자동으로 돌아옵니다. HUD의 달 아이콘 버튼은 시간표 자체를 끄고 켜며(설정 저장), 처음 열었을 때 어두운 구간이면 어두운 안내 카드가 뜹니다.
-  검증용으로 `https://kylee2329-cpu.github.io/Winter-office/?testHour=3&testMin=0` 처럼 주소에 `testHour`·`testMin`을 붙이면 그 시각으로 네 구간을 직접 rehearsal할 수 있습니다(일반 주소에는 영향 없음, `window.__frame.setTestTime(시, 분, 초)` 훅도 있음).
-- **PWA**: `manifest.webmanifest` + `sw.js`(앱 셸만 캐시, 음원은 Range 요청 패스스루, `js/*`는 네트워크 우선).
+주소: https://kylee2329-cpu.github.io/Winter-office/
 
-## 쓰는 법
+## 동작
 
-1. 패드 브라우저에서 `https://kylee2329-cpu.github.io/Winter-office/` 를 엽니다.
-2. 그림과 눈·김·불꽃은 바로 움직이고, 중앙의 **🔊 음악 켜기 & 전체화면** 을 한 번 누르면 음악이 시작되며 전체화면 액자가 됩니다.
-3. 화면을 누르면 하단에 조작 버튼(재생/일시정지 · 음악 · 볼륨 · 시계 · 자동 시간표 · 화면 맞춤 · 전체화면)이 4초간 나타납니다.
-4. Chrome 메뉴 → **홈 화면에 추가** 로 설치하면 앱처럼 전체화면으로 열립니다.
-
-> 안드로이드 브라우저 정책상 소리는 첫 터치 이후에만 재생할 수 있습니다. 그래서 그림·애니메이션은 자동으로 켜지고, 음악만 시작 버튼으로 켭니다.
->
-> 하루 자동 시간표는 기본으로 켜져 있습니다. 지금이 09:30–22:00(외출)이나 01:00–07:30(수면)이면 처음 열었을 때 어두운 안내 카드가 뜨고, **지금 스튜디오 · 음악 켜기** 를 누르면 그 구간만 잠시 밝게 볼 수 있습니다.
+- **시계**: 서울 시각(UTC+9, 기기 시간대와 무관), 24시간제.
+- **날씨**: 광교호수공원 원천호수 중심 고정 지점(37.282, 127.065). [MET Norway Locationforecast 2.0](https://api.met.no/)을 씁니다. 키가 필요 없고, CC BY 4.0 출처 표기를 지키면 상업적 이용도 허용됩니다. 화면 오른쪽 아래와 출처 창에 표기합니다. 표시값은 **예보**이며 화면에 예보 HH:MM 기준으로 적습니다. 기온은 앞뒤 1시간 예보를 현재 시각으로 보간하고, 강수는 강수 X.Xmm/시간 (HH–HH시) 형식의 현재 시간대 예보량입니다. 키 없이 상업적으로 재사용할 수 있고 CORS가 되는 광교 인근 실측 자료는 확인되지 않았습니다. 기상청·에어코리아는 서비스키가 필요하고, 자료가 나오는 가장 가까운 METAR(RKSO 오산)는 약 21 km 떨어져 있고 CORS도 없어 쓰지 않습니다.
+  - 응답의 `Expires`를 지키고 `If-Modified-Since`를 보냅니다. 갱신은 10분보다 자주 하지 않고 보통 30분 간격입니다. 마지막 정상 데이터는 localStorage에 둡니다.
+  - 오류나 오프라인일 때는 마지막 값을 "마지막 갱신 HH:MM · 연결 확인 중"으로 표시합니다. 데이터가 없으면 "날씨 연결 안 됨"으로 표시하고 5분 뒤 다시 시도합니다.
+- **운영 시간**: 서울 기준 월~금 **09:30:00 이상 18:00:00 미만**에만 깨어 있습니다(애니메이션·음악 ON). 평일 18:00~다음 날 09:30과 토·일 종일은 **수면 모드**입니다. 수면 모드에서는 화면을 어둡게 덮고 시계와 날씨만 희미하게 남깁니다. 애니메이션(`GreenhouseFX.set({active:false})`)과 음악(`OfficeMusic.setOfficeOpen(false)`)을 끄고, 경계 시각에 자동으로 다시 켭니다. 공휴일 규칙은 없습니다.
+- **음악**: 브라우저 정책 때문에 첫 터치 뒤에만 켜집니다(시작 카드의 "음악 켜기 & 전체화면").
+- 화면을 누르면 조작 버튼이 4초 동안 나타납니다(음악, 다음 곡, 날씨 테스트, 맞춤, 전체화면, 출처).
+- **날씨 테스트**: 조작 메뉴의 날씨 테스트에서 자동(실시간)/햇살/흐림/비/눈/바람/야간을 고릅니다. 효과 모습만 바뀌고, 시계 옆에 날씨 테스트 중: 비 (모의, 실제 날씨 아님) 배지가 뜹니다. 실시간 날씨로 돌아가기 또는 새로고침으로 원래대로 돌아갑니다. 수면 시간에는 패널이 잠기고 테스트가 해제되어 OFF를 우회하지 못합니다.
 
 ## 파일
 
 ```
-index.html            액자 화면 (16:9 스테이지 · 시계 · HUD · 시작 오버레이)
-js/scene.js           살아 움직이는 장면 (수증기 · 눈 · 벽난로, Canvas 2D)
-js/music.js           현악 플레이리스트 엔진 (audio 태그 · 페이드 전환 · 프리페치)
-js/app.js             UI · Wake Lock · 전체화면 · 서비스워커 등록
-assets/studio.jpg     배경 그림 (1672×941, 520 KB)
-assets/audio/         연주 MP3 10곡 (+ CREDITS.md 출처·라이선스, build_audio.py 변환 스크립트)
-manifest.webmanifest  PWA 매니페스트
-sw.js                 서비스워커 (winter-studio-v7)
-tests/music_check.py  로컬 재생·장면·HUD 검증
-tests/live_check.py   라이브(GitHub Pages) 검증
-tests/schedule_check.py  네 구간(수면·모닝·외출·밤) 시간표 검증
-tests/music_onoff_check.py  구간 경계 음악 ON/OFF·btnQuiet 뒤 자동 재생·리로드 복구 검증 (로컬)
-tests/live_music_onoff.py  같은 검증을 라이브에서
-tests/upgrade_check.py  winter-studio-v1 → 최신(v7) 캐시 업그레이드 검증
-tests/audio_qc.py     음원 대역·음량 확인
+index.html              화면 구조. 스크립트 로드 순서: effects.js(루트) → js/audio.js → js/weather.js → js/app.js (모두 defer)
+css/style.css           16:9 스테이지, 시계 위치, 수면 화면, HUD
+js/app.js               시계, 수면 시간표, HUD, 모듈 연결, QA 훅
+js/weather.js           MET Norway 날씨, 캐시와 갱신 (window.OfficeWeather)
+effects.js              (사이트 루트) 날씨 애니메이션 (window.GreenhouseFX, canvas#weatherfx), 별도 담당
+js/audio.js             음악 (window.OfficeMusic), 별도 담당
+assets/greenhouse.webp  배경 1920×1080 (약 110 KB). 1280 WebP와 JPG 대체본 포함
+assets/icon-*.png       PWA 아이콘 (maskable 포함)
+manifest.webmanifest    PWA 매니페스트. id는 기존과 같은 "/Winter-office/"
+sw.js                   서비스워커 pochua-greenhouse-v10. 경로와 범위가 기존과 같아 설치된 액자가 그대로 업데이트되고, winter-studio-v1~v7 캐시를 지웁니다
+tests/front.test.mjs    시간표 경계와 날씨 모듈 테스트 (node tests/front.test.mjs, 4개 시간대)
 ```
 
-## 바꾸는 법
+예전 Winter Studio 파일(`js/scene.js`, `js/music.js`, `assets/studio.jpg`, `assets/window-mask.png`)은 더 이상 쓰지 않습니다.
 
-- 다른 그림으로 교체: `assets/studio.jpg`를 같은 비율(1672:941)로 갈아 끼우고 `js/scene.js`의 `ZONES`(눈 영역)·`MUG`·`FIRE` 좌표를 그림에 맞춰 조정합니다.
-- 음원 교체: `assets/audio/build_audio.py`의 `TRACKS`에 원본과 구간을 적고 실행한 뒤 `js/music.js`의 `TRACKS` 목록을 고칩니다.
+## 점검(QA)
+
+- `?testAt=2026-11-30T09:29:55%2B09:00`: 지정한 시각부터 시계가 흐릅니다. 일반 주소에는 영향이 없습니다.
+- `window.__office.setTestTime('2026-12-04T17:59:58+09:00')`, `window.__office.clearTestTime()`
+- `window.__dash.state()`: 읽기 전용. `{officeOpen, sleeping, reason, kst, nextBoundaryKst, weather, fxMode, fxActive, isDay, wind, fxLoaded, musicLoaded, music}`
+  - `officeOpen === true`는 평일 09:30–18:00, 곧 액자가 깨어 있는 시간이라는 뜻입니다. `OfficeMusic.setOfficeOpen`과 의미가 같습니다. `reason`이 `weekday-office-hours`일 때만 열립니다. `reason`: `weekday-office-hours` | `before-0930` | `after-1800` | `weekend`
+- 날씨 테스트: `[data-qa=btn-weather-test]` → `[data-qa=fx-panel]` 안의 `fx-auto|fx-sun|fx-cloud|fx-rain|fx-snow|fx-wind|fx-night` (role=radio, aria-checked), `fx-live`(실시간 복귀), `fx-state`, `fx-badge`. `__dash.state().weatherTest / fxMode / realFxMode`. 훅 `window.__office.setWeatherTest('rain'|'auto')`.
+- DOM: `[data-qa=clock|clock-time|clock-date|weather|weather-sky|weather-temp|weather-sub|sleep|start|hud|info|fx-canvas|attribution]`. 수면 중에는 `body.sleeping`이 붙습니다.

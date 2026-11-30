@@ -2,518 +2,125 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0a0b0d">
-<meta name="description" content="눈 내리는 겨울 스튜디오, 맑은 첼로·바이올린 현악 연주와 함께하는 탁상용 디지털 액자">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#dfe5cf">
+<meta name="description" content="포츄아 호숫가 온실 사무실 액자: 광교 날씨와 시계, 평일 09:30–18:00 운영">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="겨울 스튜디오">
-<title>겨울 스튜디오 · Winter Studio</title>
+<meta name="apple-mobile-web-app-title" content="포츄아 온실">
+<title>포츄아 호숫가 온실 · Pochua Office</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="preload" as="image" href="assets/studio.jpg">
-<style>
-  :root {
-    --ink: rgba(255, 255, 255, .94);
-    --ink-dim: rgba(255, 255, 255, .62);
-    --glass: rgba(16, 15, 14, .38);
-    --glass-line: rgba(255, 255, 255, .16);
-    --ease: cubic-bezier(.22, .61, .36, 1);
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0; height: 100%; overflow: hidden;
-    background: #07080a; color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
-    overscroll-behavior: none;
-    -webkit-user-select: none; user-select: none;
-    touch-action: manipulation;
-  }
-  #bg {
-    position: fixed; inset: -6%; z-index: 0;
-    background: #07080a url("assets/studio.jpg") center/cover no-repeat;
-    filter: blur(38px) brightness(.42) saturate(1.05);
-    transform: scale(1.1);
-  }
-
-  /* ---------------- stage: one 16:9 box, image + canvas locked together ------- */
-  #stageWrap {
-    position: fixed; inset: 0; z-index: 1;
-    display: flex; align-items: center; justify-content: center;
-    overflow: hidden; background: #07080a;
-  }
-  #stage {
-    position: relative; flex: 0 0 auto;
-    /* cover: fill the screen, let the picture crop at the sides / top */
-    width: max(100vw, calc(100vh * 1672 / 941));
-    aspect-ratio: 1672 / 941;
-  }
-  body.fit-contain #stage {
-    /* contain: whole picture visible, letterboxed */
-    width: min(100vw, calc(100vh * 1672 / 941));
-  }
-  #stage > img, #stage > canvas {
-    position: absolute; inset: 0;
-    width: 100%; height: 100%; display: block;
-  }
-  #stage > img {
-    object-fit: cover;
-    opacity: 0;
-    transition: opacity .8s var(--ease);
-    -webkit-user-drag: none;
-  }
-  #stage.ready > img { opacity: 1; }
-  #stage > canvas { pointer-events: none; }
-
-  #vignette {
-    position: fixed; inset: 0; z-index: 2; pointer-events: none;
-    background:
-      radial-gradient(64% 46% at 100% 100%, rgba(0,0,0,.46), rgba(0,0,0,0) 72%),
-      radial-gradient(115% 85% at 50% 42%, rgba(0,0,0,0) 58%, rgba(0,0,0,.30) 100%),
-      linear-gradient(to top, rgba(0,0,0,.22), rgba(0,0,0,0) 24%);
-    opacity: .9;
-    transition: opacity .6s var(--ease);
-  }
-  body.ui-visible #vignette { opacity: .72; }
-
-  /* ---------------- time + weather widget (top left, 2× reading size) ------- */
-  #clock {
-    position: fixed; z-index: 4;
-    top: max(26px, calc(env(safe-area-inset-top, 0px) + 20px));
-    left: max(30px, 2.8vw);
-    padding: 17px 26px 15px;
-    border-radius: 22px;
-    background: linear-gradient(158deg, rgba(20, 23, 30, .34), rgba(9, 11, 15, .20));
-    border: 1px solid rgba(255, 255, 255, .10);
-    -webkit-backdrop-filter: blur(16px) saturate(1.15);
-    backdrop-filter: blur(16px) saturate(1.15);
-    box-shadow: 0 18px 44px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .06);
-    pointer-events: none;
-    opacity: 0; transform: translateY(-9px);
-    transition: opacity .8s var(--ease), transform .8s var(--ease),
-                top 1.2s var(--ease), left 1.2s var(--ease), padding 1.2s var(--ease),
-                background .9s var(--ease), border-color .9s var(--ease), box-shadow .9s var(--ease);
-  }
-  #clock.on { opacity: 1; transform: none; }
-  #clock .t {
-    font-family: Georgia, "Times New Roman", "Noto Serif KR", serif;
-    font-variant-numeric: tabular-nums;
-    font-weight: 400;
-    font-size: clamp(52px, 6.2vw, 80px);
-    letter-spacing: .05em;
-    line-height: 1;
-    color: rgba(255, 249, 240, .96);
-    text-shadow: 0 3px 34px rgba(0, 0, 0, .55), 0 1px 4px rgba(0, 0, 0, .45);
-  }
-  #clock .row {
-    margin-top: 12px;
-    display: flex; align-items: center; gap: 9px;
-    font-size: clamp(19px, 1.85vw, 25px);
-    letter-spacing: .07em;
-    color: rgba(255, 255, 255, .70);
-    text-shadow: 0 2px 16px rgba(0, 0, 0, .6);
-    white-space: nowrap;
-  }
-  #clock .d { font-weight: 500; letter-spacing: .10em; }
-  #clock .wx { width: 28px; height: 28px; flex: 0 0 28px; opacity: .92; margin-right: 1px; }
-  #clock .sep { opacity: .34; }
-  #clock .sep2 { opacity: .34; margin: 0 1px; }
-  #clock .temp { color: rgba(255, 249, 240, .92); font-variant-numeric: tabular-nums; }
-  #clock .cond { color: rgba(255, 255, 255, .74); }
-  #clock.no-wx [data-wx] { display: none; }
-
-  /* ================= day schedule: four phases =================
-     01:00–07:30 수면   dark curtain, faint warm-grey clock in the middle
-     07:30–09:30 모닝   bright studio · snow · steam · fire, clock, music boosted
-     09:30–22:00 외출   nearly-off dark panel, only a whisper of the clock
-     22:00–01:00 밤     bright studio, clock, music at the listener’s own volume
-     `quiet` = a dark phase; the #sleep curtain sits over picture and canvas. */
-  #sleep {
-    position: fixed; inset: 0; z-index: 3; pointer-events: none;
-    background: radial-gradient(130% 100% at 50% 44%, #07080c 0%, #06070b 55%, #040509 100%);
-    opacity: 0;
-    transition: opacity 2.4s var(--ease);
-  }
-  body.quiet #sleep { opacity: 1; }
-  body.quiet.sleep-instant #sleep { transition: none; }
-
-  /* 01:00 – 07:30 : the clock glides to the middle of the dark screen */
-  body.sleep #clock {
-    top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    padding: 24px 38px 22px;
-    background: linear-gradient(158deg, rgba(255, 246, 232, .030), rgba(255, 246, 232, .012));
-    border-color: rgba(255, 244, 226, .07);
-    box-shadow: 0 0 90px rgba(0, 0, 0, .45);
-    -webkit-backdrop-filter: none; backdrop-filter: none;
-  }
-  body.sleep.sleep-instant #clock { transition: none; }
-  body.sleep #clock .t {
-    font-size: clamp(60px, 7.2vw, 94px);
-    color: rgba(206, 195, 179, .60);
-    text-shadow: none;
-  }
-  body.sleep #clock .row {
-    margin-top: 15px;
-    color: rgba(238, 228, 214, .26);
-    text-shadow: none;
-  }
-  body.sleep #clock .temp { color: rgba(214, 202, 185, .50); }
-  body.sleep #clock .cond { color: rgba(238, 228, 214, .26); }
-
-  /* 09:30 – 22:00 : almost off — a whisper of a clock in its usual corner */
-  body.away #clock {
-    transform: none;
-    padding: 11px 15px 10px;
-    background: none; border-color: transparent; box-shadow: none;
-    -webkit-backdrop-filter: none; backdrop-filter: none;
-  }
-  body.away #clock .t {
-    font-size: clamp(26px, 3vw, 38px);
-    color: rgba(206, 195, 179, .20);
-    text-shadow: none;
-  }
-  body.away #clock .row {
-    margin-top: 7px;
-    font-size: clamp(11px, 1vw, 13px);
-    letter-spacing: .08em;
-    color: rgba(238, 228, 214, .11);
-    text-shadow: none;
-  }
-  body.away #clock .temp { color: rgba(214, 202, 185, .17); }
-  body.away #clock .cond { color: rgba(238, 228, 214, .11); }
-  body.away #clock .wx { width: 15px; height: 15px; flex-basis: 15px; }
-
-  body.quiet #hud { background: rgba(10, 11, 14, .55); }
-  body.quiet #toast { background: rgba(8, 10, 13, .6); color: rgba(255, 255, 255, .55); }
-  /* the quiet start card is centred where the clock is: keep the clock hidden
-     until the card is dismissed, then let it fade in */
-  body.quiet:not(.framing) #clock { opacity: 0; }
-
-  /* ---------------- HUD ---------------- */
-  #hud {
-    position: fixed; z-index: 5; left: 50%; bottom: max(20px, 3.2vh);
-    transform: translate(-50%, 24px);
-    display: flex; align-items: center; gap: 8px;
-    padding: 8px; border-radius: 999px;
-    background: var(--glass);
-    border: 1px solid var(--glass-line);
-    -webkit-backdrop-filter: blur(18px) saturate(1.2);
-    backdrop-filter: blur(18px) saturate(1.2);
-    box-shadow: 0 18px 50px rgba(0, 0, 0, .42);
-    opacity: 0; pointer-events: none;
-    transition: opacity .45s var(--ease), transform .45s var(--ease);
-  }
-  body.ui-visible #hud { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-  #hud .ctl {
-    appearance: none; border: 0; margin: 0;
-    width: 46px; height: 46px; flex: 0 0 46px;
-    display: grid; place-items: center;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, .07);
-    color: var(--ink);
-    font-size: 17px; line-height: 1;
-    cursor: pointer;
-    transition: background .2s var(--ease), transform .15s var(--ease), opacity .2s;
-  }
-  #hud .ctl:hover { background: rgba(255, 255, 255, .14); }
-  #hud .ctl:active { transform: scale(.93); }
-  #hud .ctl svg { width: 19px; height: 19px; display: block; }
-  #hud .ctl .i-pause { display: none; }
-  #hud .ctl .i-play { display: block; }
-  #hud .ctl.playing .i-pause { display: block; }
-  #hud .ctl.playing .i-play { display: none; }
-  #hud .ctl.off { opacity: .38; }
-  #hud .vol {
-    display: flex; align-items: center; padding: 0 6px 0 2px;
-  }
-  #vol {
-    -webkit-appearance: none; appearance: none;
-    width: 96px; height: 46px; background: transparent; margin: 0; cursor: pointer;
-  }
-  #vol::-webkit-slider-runnable-track {
-    height: 3px; border-radius: 3px;
-    background: rgba(255, 255, 255, .30);
-  }
-  #vol::-webkit-slider-thumb {
-    -webkit-appearance: none; appearance: none;
-    width: 15px; height: 15px; margin-top: -6px;
-    border-radius: 50%; background: #fff;
-    box-shadow: 0 1px 6px rgba(0, 0, 0, .5);
-  }
-  #vol::-moz-range-track { height: 3px; border-radius: 3px; background: rgba(255,255,255,.3); }
-  #vol::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: 50%; background: #fff; }
-
-  /* ---------------- start overlay ---------------- */
-  #start {
-    position: fixed; inset: 0; z-index: 7;
-    display: grid; place-items: center;
-    background:
-      radial-gradient(80% 65% at 50% 45%, rgba(10, 12, 16, .30), rgba(6, 7, 9, .78) 100%);
-    -webkit-backdrop-filter: blur(7px) saturate(1.05);
-    backdrop-filter: blur(7px) saturate(1.05);
-    transition: opacity .7s var(--ease), visibility .7s;
-  }
-  #start.hidden { opacity: 0; visibility: hidden; }
-  #start .card {
-    text-align: center;
-    padding: clamp(26px, 4vw, 46px) clamp(28px, 5vw, 62px);
-    max-width: min(92vw, 620px);
-    animation: rise .9s var(--ease) both .1s;
-  }
-  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-  #start .kicker {
-    font-size: clamp(9px, 1vw, 12px);
-    letter-spacing: .46em; text-transform: uppercase;
-    color: rgba(255, 255, 255, .55);
-    margin-bottom: clamp(14px, 2vh, 22px);
-  }
-  #start h1 {
-    margin: 0;
-    font-family: Georgia, "Times New Roman", "Noto Serif KR", serif;
-    font-weight: 400;
-    font-size: clamp(30px, 4.4vw, 52px);
-    letter-spacing: .16em;
-    line-height: 1.2;
-    text-shadow: 0 6px 40px rgba(0, 0, 0, .5);
-  }
-  #start .sub {
-    margin: clamp(12px, 1.8vh, 18px) 0 clamp(26px, 3.6vh, 40px);
-    font-size: clamp(12px, 1.15vw, 15px);
-    letter-spacing: .06em;
-    color: rgba(255, 255, 255, .66);
-  }
-  #btnStart {
-    appearance: none; border: 1px solid rgba(255, 255, 255, .34);
-    border-radius: 999px;
-    display: inline-flex; align-items: center; gap: 11px;
-    padding: 16px 34px;
-    font-size: clamp(14px, 1.25vw, 17px);
-    font-weight: 600; letter-spacing: .02em;
-    color: #12110f;
-    background: rgba(255, 255, 255, .93);
-    box-shadow: 0 16px 44px rgba(0, 0, 0, .42), 0 0 0 1px rgba(255, 255, 255, .06) inset;
-    cursor: pointer;
-    transition: transform .18s var(--ease), box-shadow .25s var(--ease), background .2s;
-  }
-  #btnStart svg { width: 20px; height: 20px; flex: 0 0 20px; }
-  #btnStart:hover { background: #fff; transform: translateY(-1px); box-shadow: 0 22px 56px rgba(0,0,0,.5); }
-  #btnStart:active { transform: scale(.97); }
-  #btnSkip {
-    display: block; margin: 16px auto 0;
-    appearance: none; background: none; border: 0;
-    color: rgba(255, 255, 255, .58);
-    font-size: 13px; letter-spacing: .04em;
-    text-decoration: underline; text-underline-offset: 4px;
-    text-decoration-color: rgba(255, 255, 255, .28);
-    cursor: pointer;
-  }
-  #btnSkip:hover { color: rgba(255, 255, 255, .85); }
-  #start .fine {
-    margin: clamp(22px, 3vh, 34px) 0 0;
-    font-size: 11.5px; letter-spacing: .05em; line-height: 1.7;
-    color: rgba(255, 255, 255, .38);
-  }
-  #start .fine .credits { font-size: 10.5px; color: rgba(255, 255, 255, .30); letter-spacing: .02em; }
-
-  /* dark phases: the start card turns into a quiet, low-luminance notice */
-  #start .quiet { display: none; }
-  body.quiet #start .sub,
-  body.quiet #start #btnStart,
-  body.quiet #start #btnSkip,
-  body.quiet #start .fine { display: none; }
-  body.quiet #start .quiet { display: block; animation: rise .9s var(--ease) both .1s; }
-  body.quiet #start {
-    background: radial-gradient(85% 70% at 50% 45%, rgba(6, 7, 10, .42), rgba(4, 5, 8, .88) 100%);
-  }
-  body.quiet #start .kicker { color: rgba(255, 255, 255, .20); }
-  body.quiet #start h1 {
-    font-size: clamp(24px, 3vw, 36px);
-    color: rgba(212, 202, 188, .52);
-    text-shadow: none;
-  }
-  #start .quiet .q-label {
-    margin: clamp(16px, 2.2vh, 24px) 0 0;
-    font-size: clamp(11px, 1.05vw, 13.5px);
-    letter-spacing: .30em; text-transform: uppercase;
-    color: rgba(232, 222, 208, .38);
-  }
-  #start .quiet .q-desc {
-    margin: 12px 0 clamp(24px, 3.4vh, 36px);
-    font-size: clamp(12.5px, 1.15vw, 15px);
-    line-height: 1.75; letter-spacing: .03em;
-    color: rgba(238, 230, 220, .34);
-  }
-  #btnQuiet, #btnQuietPlay {
-    appearance: none; cursor: pointer;
-    border-radius: 999px;
-    font-size: clamp(12.5px, 1.15vw, 15px);
-    letter-spacing: .04em;
-    transition: background .25s var(--ease), border-color .25s var(--ease), color .25s var(--ease);
-  }
-  #btnQuiet {
-    display: inline-block;
-    border: 1px solid rgba(238, 228, 214, .16);
-    padding: 13px 28px;
-    color: rgba(240, 233, 223, .60);
-    background: rgba(255, 255, 255, .02);
-  }
-  #btnQuiet:hover { background: rgba(255, 255, 255, .06); color: rgba(248, 243, 236, .80); }
-  #btnQuietPlay {
-    display: block; margin: 14px auto 0;
-    border: 0; padding: 8px 12px;
-    background: none; color: rgba(238, 228, 214, .30);
-    text-decoration: underline; text-underline-offset: 4px;
-    text-decoration-color: rgba(238, 228, 214, .16);
-  }
-  #btnQuietPlay:hover { color: rgba(248, 243, 236, .55); }
-
-  /* the away card is read in a lit room, so a touch more contrast than the
-     3 a.m. card (which stays deliberately faint) */
-  body.away #start h1 { color: rgba(214, 205, 192, .70); }
-  body.away #start .kicker { color: rgba(255, 255, 255, .30); }
-  body.away #start .quiet .q-label { color: rgba(236, 227, 214, .62); }
-  body.away #start .quiet .q-desc { color: rgba(240, 233, 224, .56); }
-  body.away #btnQuiet {
-    color: rgba(244, 238, 230, .82);
-    border-color: rgba(240, 230, 216, .30);
-    background: rgba(255, 255, 255, .035);
-  }
-  body.away #btnQuietPlay { color: rgba(240, 231, 219, .48); }
-
-  /* ---------------- toast ---------------- */
-  #toast {
-    position: fixed; z-index: 6; left: 50%; top: max(22px, 3.4vh);
-    max-width: min(88vw, 760px); text-align: center;
-    transform: translate(-50%, -14px);
-    padding: 10px 18px; border-radius: 999px;
-    background: rgba(14, 14, 14, .55);
-    border: 1px solid var(--glass-line);
-    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-    font-size: 12.5px; letter-spacing: .04em; color: rgba(255, 255, 255, .9);
-    opacity: 0; pointer-events: none;
-    transition: opacity .4s var(--ease), transform .4s var(--ease);
-  }
-  #toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-  @media (max-width: 560px) {
-    #hud { gap: 5px; padding: 6px; bottom: max(14px, 2.4vh); }
-    #hud .ctl { width: 42px; height: 42px; flex-basis: 42px; }
-    #hud .ctl svg { width: 17px; height: 17px; }
-    #vol { width: 62px; }
-    #clock { top: max(14px, calc(env(safe-area-inset-top, 0px) + 10px)); left: 14px; padding: 13px 18px 11px; border-radius: 18px; }
-    #clock .t { font-size: clamp(42px, 12vw, 58px); }
-    #clock .row { margin-top: 9px; font-size: 16px; letter-spacing: .04em; gap: 6px; }
-    #clock .wx { width: 22px; height: 22px; flex-basis: 22px; }
-    body.sleep #clock { padding: 18px 24px 16px; }
-    body.sleep #clock .t { font-size: clamp(52px, 15vw, 72px); }
-    body.sleep #clock .row { font-size: 15px; }
-    body.away #clock { padding: 9px 12px 8px; }
-    body.away #clock .t { font-size: 26px; }
-    body.away #clock .row { font-size: 10.5px; }
-  }
-  @media (orientation: portrait) and (max-width: 620px) {
-    #clock .t { font-size: 54px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-  }
-</style>
+<link rel="preload" as="image" href="assets/greenhouse.webp" type="image/webp">
+<link rel="preconnect" href="https://api.met.no" crossorigin>
+<link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-  <script>
-    /* paint the right phase before the first frame so a 3 a.m. or 3 p.m. open
-       never flashes the bright studio (the four-phase table lives in app.js). */
-    (function () {
-      try {
-        var d = new Date(), m = d.getHours() * 60 + d.getMinutes();
-        var q = new URLSearchParams(location.search);
-        if (/^\d{1,2}$/.test(q.get('testHour') || '')) {
-          m = Math.min(23, +q.get('testHour')) * 60 +
-              (/^\d{1,2}$/.test(q.get('testMin') || '') ? Math.min(59, +q.get('testMin')) : 0);
-        }
-        var auto = true;
-        try { auto = localStorage.getItem('ws.autoSchedule') !== 'false'; } catch (e) {}
-        var p = (m >= 60 && m < 450) ? 'sleep' : (m >= 450 && m < 570) ? 'morning'
-              : (m >= 570 && m < 1320) ? 'away' : 'evening';
-        if (auto && (p === 'sleep' || p === 'away')) {
-          document.body.className = p + ' quiet sleep-instant';
-        }
-      } catch (e) {}
-    })();
-  </script>
+<body class="booting">
   <div id="bg" aria-hidden="true"></div>
 
-  <div id="stageWrap">
-    <div id="stage">
-      <img id="stageImg" src="assets/studio.jpg" alt="눈 내리는 겨울 스튜디오 — 창밖엔 눈, 벽난로와 커피잔" draggable="false">
-      <canvas id="scene" width="1672" height="941" aria-hidden="true"></canvas>
+  <main id="stageWrap">
+    <div id="stage" role="img" aria-label="벚꽃 핀 호숫가가 보이는 유리 온실, 나무 테이블 위의 분홍색 포츄아 제품과 체리 장식">
+      <picture>
+        <source srcset="assets/greenhouse-1280.webp 1280w, assets/greenhouse.webp 1920w" sizes="100vw" type="image/webp">
+        <img id="scene" src="assets/greenhouse.jpg" width="1920" height="1080" alt="" decoding="async" fetchpriority="high">
+      </picture>
+      <!-- weather layer: drawn by effects.js (window.GreenhouseFX) -->
+      <canvas id="weatherfx" data-qa="fx-canvas" aria-hidden="true"></canvas>
+
+      <!-- live clock + weather, placed where the concept art showed sample text -->
+      <section id="clock" data-qa="clock" aria-label="현재 시각과 날씨">
+        <time id="clockTime" data-qa="clock-time" class="clock-time" datetime="">--:--</time>
+        <div id="weather" data-qa="weather" class="weather" data-state="loading">
+          <span class="wx-icon" id="wxIcon" aria-hidden="true"></span>
+          <span class="wx-text">
+            <span class="wx-place">광교</span>
+            <span class="wx-sep" aria-hidden="true">·</span>
+            <span id="wxSky" data-qa="weather-sky">날씨 불러오는 중</span>
+            <span id="wxTemp" data-qa="weather-temp" class="wx-temp"></span>
+          </span>
+        </div>
+        <div class="wx-sub"><span class="clock-date" id="clockDate" data-qa="clock-date"></span><span id="wxSub" data-qa="weather-sub" aria-live="polite"></span></div>
+      </section>
     </div>
-  </div>
-  <div id="vignette" aria-hidden="true"></div>
-  <div id="sleep" aria-hidden="true"></div>
+  </main>
 
-  <div id="clock" class="on no-wx" aria-live="off">
-    <div class="t">--:--</div>
-    <div class="row">
-      <svg class="wx" viewBox="0 0 24 24" aria-hidden="true"></svg>
-      <span class="d"></span>
-      <span class="sep" data-wx>&middot;</span>
-      <span class="loc" data-wx>광교</span>
-      <span class="temp" data-wx></span>
-      <span class="cond" data-wx></span>
+  <div id="fxBadge" class="fx-badge" data-qa="fx-badge" role="status" hidden></div>
+
+  <!-- sleep curtain: everything outside Seoul Mon-Fri 09:30-18:00 -->
+  <section id="sleep" data-qa="sleep" aria-hidden="true" aria-label="수면 모드">
+    <div class="sleep-inner">
+      <div class="sleep-time" id="sleepTime">--:--</div>
+      <div class="sleep-weather" id="sleepWeather"></div>
+      <div class="sleep-note" id="sleepNote">수면 모드</div>
     </div>
-  </div>
+  </section>
 
-  <div id="hud" role="toolbar" aria-label="액자 조작">
-    <button id="btnPlay" class="ctl playing" type="button" aria-label="장면·음악 일시정지" title="재생/일시정지">
-      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5.4" width="3.3" height="13.2" rx="1.3" fill="currentColor"/><rect x="13.7" y="5.4" width="3.3" height="13.2" rx="1.3" fill="currentColor"/></svg>
-      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z" fill="currentColor"/></svg>
-    </button>
-    <button id="btnMusic" class="ctl" type="button" aria-label="음악 끄기" title="음악 켜기/끄기">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 17.2V6.8l8.8-2.1v10.2"/><circle cx="6.9" cy="17.4" r="2.6" fill="currentColor" stroke="none"/><circle cx="16.3" cy="14.9" r="2.6" fill="currentColor" stroke="none"/></svg>
-    </button>
-    <span class="vol"><input id="vol" type="range" min="0" max="100" value="62" aria-label="음악 볼륨"></span>
-    <button id="btnClock" class="ctl" type="button" aria-label="시간·날씨 숨기기" title="시간·날씨 표시">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.1"/><path d="M12 7.4V12l3.1 1.9"/></svg>
-    </button>
-    <button id="btnAuto" class="ctl" type="button" aria-label="자동 시간표 끄기" title="자동 시간표 (수면·모닝·외출·밤)">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.8 3.9a8.2 8.2 0 1 0 5.3 12.6 6.5 6.5 0 0 1-5.3-12.6z"/></svg>
-    </button>
-    <button id="btnFit" class="ctl" type="button" aria-label="화면 맞춤 전환" title="꽉 채우기/비율 유지">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-7.2 7.2M10 20H4v-6M4 20l7.2-7.2"/></svg>
-    </button>
-    <button id="btnFull" class="ctl" type="button" aria-label="전체화면" title="전체화면">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-    </button>
-  </div>
-
-  <div id="start">
-    <div class="card">
-      <div class="kicker">S SEOUL · Winter Studio</div>
-      <h1>겨울 스튜디오</h1>
-      <p class="sub">눈 내리는 창가, 맑은 현악 연주 — 탁상 액자 모드</p>
-      <button id="btnStart" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.6h3.1L12 5.8v12.4L7.6 14.4H4.5z" fill="currentColor" stroke="none"/><path d="M15.6 9.4a3.6 3.6 0 010 5.2M18.3 6.9a7.2 7.2 0 010 10.2"/></svg>
-        음악 켜기 &amp; 전체화면
-      </button>
-      <button id="btnSkip" type="button">음악 없이 장면만 보기</button>
-      <p class="fine">배경은 이미 켜져 있습니다 · 화면을 누르면 조작 버튼이 4초간 나타납니다<br>화면이 꺼지지 않도록 계속 켜 두는 모드로 동작합니다<br><span class="credits">비발디〈겨울〉Ⅱ. 라르고 · 바흐〈G선상의 아리아〉 · 생상스〈백조〉<br>바흐 무반주 첼로 모음곡 1번 · 마스네〈타이스의 명상곡〉 · 그리그〈오제의 죽음〉<br>수크〈성 바츨라프 명상곡〉 · 드보르자크〈로만자〉 · 파헬벨〈캐논〉 · 하이든〈종달새〉<br>퍼블릭 도메인 · CC 라이선스 연주 음원 10곡 (Wikimedia Commons · Musopen)</span></p>
-      <div class="quiet">
-        <p class="q-label" id="qLabel">수면 모드 · 01:00 – 07:30</p>
-        <p class="q-desc" id="qDesc">조용한 밤입니다 · 07:30에 음악과 함께 깨어납니다</p>
-        <button id="btnQuiet" type="button">화면 꺼 두기</button>
-        <button id="btnQuietPlay" type="button">지금 스튜디오 · 음악 켜기</button>
-      </div>
+  <!-- first-touch overlay (browsers only allow sound after a gesture) -->
+  <section id="start" data-qa="start" role="dialog" aria-modal="false" aria-labelledby="startTitle" hidden>
+    <div class="start-card">
+      <h1 id="startTitle">포츄아 호숫가 온실</h1>
+      <p id="startDesc">한 번 눌러 음악과 전체화면을 켜 주세요.</p>
+      <button type="button" id="btnStart" class="btn-primary">음악 켜기 &amp; 전체화면</button>
+      <button type="button" id="btnStartQuiet" class="btn-text">소리 없이 보기</button>
     </div>
-  </div>
+  </section>
 
-  <div id="toast" role="status"></div>
+  <!-- floating controls: appear on touch for a few seconds -->
+  <nav id="hud" data-qa="hud" aria-label="액자 조작">
+    <button type="button" id="btnMusic" data-qa="btn-music" aria-pressed="false" aria-label="음악 켜기"><span aria-hidden="true">♪</span><span class="lbl">음악</span></button>
+    <button type="button" id="btnNext" data-qa="btn-next" aria-label="다음 곡"><span aria-hidden="true">⏭</span><span class="lbl">다음 곡</span></button>
+    <button type="button" id="btnFx" data-qa="btn-weather-test" aria-pressed="false" aria-expanded="false" aria-controls="fxPanel"><span aria-hidden="true">☂</span><span class="lbl">날씨 테스트</span></button>
+    <button type="button" id="btnFit" data-qa="btn-fit" aria-pressed="false" aria-label="그림 전체 보기"><span aria-hidden="true">⤢</span><span class="lbl">맞춤</span></button>
+    <button type="button" id="btnFull" data-qa="btn-fullscreen" aria-label="전체화면"><span aria-hidden="true">⛶</span><span class="lbl">전체화면</span></button>
+    <button type="button" id="btnInfo" data-qa="btn-info" aria-expanded="false" aria-controls="info" aria-label="출처 정보"><span aria-hidden="true">i</span><span class="lbl">출처</span></button>
+    <span id="nowPlaying" class="now-playing" aria-live="polite"></span>
+  </nav>
 
-  <script src="js/scene.js"></script>
-  <script src="js/music.js"></script>
-  <script src="js/app.js"></script>
+  <!-- manual weather test: changes only the look of the effects layer -->
+  <section id="fxPanel" data-qa="fx-panel" hidden aria-labelledby="fxPanelTitle">
+    <h2 id="fxPanelTitle">날씨 테스트</h2>
+    <p class="fx-hint">화면 효과만 바꿔 보는 모의 테스트예요. 수면 시간(평일 18:00~09:30, 토·일)에는 켜지지 않아요.</p>
+    <div role="radiogroup" aria-labelledby="fxPanelTitle" class="fx-grid">
+      <button type="button" role="radio" data-fx="auto" data-qa="fx-auto" aria-checked="true">자동 (실시간)</button>
+      <button type="button" role="radio" data-fx="sun" data-qa="fx-sun" aria-checked="false">햇살</button>
+      <button type="button" role="radio" data-fx="cloud" data-qa="fx-cloud" aria-checked="false">흐림</button>
+      <button type="button" role="radio" data-fx="rain" data-qa="fx-rain" aria-checked="false">비</button>
+      <button type="button" role="radio" data-fx="snow" data-qa="fx-snow" aria-checked="false">눈</button>
+      <button type="button" role="radio" data-fx="wind" data-qa="fx-wind" aria-checked="false">바람</button>
+      <button type="button" role="radio" data-fx="night" data-qa="fx-night" aria-checked="false">야간</button>
+    </div>
+    <p id="fxPanelState" class="fx-state" data-qa="fx-state" aria-live="polite">지금: 실시간 날씨 (자동)</p>
+    <div class="fx-actions">
+      <button type="button" data-fx="auto" data-qa="fx-live" class="btn-text">실시간 날씨로 돌아가기</button>
+      <button type="button" id="fxPanelClose" data-qa="fx-close" class="btn-text">닫기</button>
+    </div>
+  </section>
+
+  <aside id="info" data-qa="info" hidden aria-label="출처와 정보">
+    <h2>출처</h2>
+    <p>날씨 데이터: <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>
+      Locationforecast 2.0 (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>,
+      Norwegian Meteorological Institute). 광교호수공원(37.282, 127.065) 지점 <strong>예보값</strong>이며 실측이 아닙니다.
+      기온은 앞뒤 1시간 예보를 현재 시각으로 보간한 값이고, 강수는 지금 시간대(1시간) 예보량입니다.
+      키 없이 상업적으로 쓸 수 있고 브라우저에서 바로 받을 수 있는 광교 인근 실측 공개 자료가 없어 예보를 씁니다.</p>
+    <div id="musicCredits"><p>음악 출처는 음악이 준비되면 여기에 표시됩니다.</p></div>
+    <p class="info-sched">켜지는 시간: 서울 기준 월~금 09:30–18:00. 평일 18:00 이후와 토·일은 수면 모드(애니메이션·음악 꺼짐)입니다.</p>
+    <button type="button" id="btnInfoClose" class="btn-text">닫기</button>
+  </aside>
+
+  <footer id="attrib" data-qa="attribution"><a href="https://api.met.no/" target="_blank" rel="noopener">날씨 예보: MET Norway</a></footer>
+
+  <!-- Load order (all defer, executed in this order after parsing):
+       1) effects.js (site root) -> window.GreenhouseFX  (other agent)
+       2) js/audio.js            -> window.OfficeMusic   (other agent)
+       3) js/weather.js          -> window.OfficeWeather
+       4) js/app.js              -> clock, schedule, HUD; wires the three above.
+       app.js tolerates 1) or 2) failing / loading late. -->
+  <script src="effects.js" defer></script>
+  <script src="js/audio.js" defer></script>
+  <script src="js/weather.js" defer></script>
+  <script src="js/app.js" defer></script>
 </body>
 </html>
