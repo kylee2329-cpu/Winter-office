@@ -90,6 +90,14 @@ body.ready #clock { opacity: 1; transform: none; }
 .wx-icon svg { width: 100%; height: 100%; }
 .wx-sep { margin: 0 .12em; opacity: .7; }
 .wx-temp { margin-left: .25em; }
+.wx-tag {
+  display: inline-block; margin-left: .35em; padding: .08em .45em; border-radius: 1em;
+  font-size: .5em; font-weight: 600; vertical-align: .35em; letter-spacing: .01em;
+  background: rgba(255, 255, 248, .55); color: var(--ink-soft);
+}
+.wx-tag[hidden] { display: none; }
+.weather[data-place="current"] .wx-tag { background: rgba(214, 236, 214, .7); }
+.weather[data-place="locating"] .wx-place { opacity: .7; }
 .wx-sub {
   margin-top: calc(6 * var(--u));
   font-size: max(12px, calc(23 * var(--u)));

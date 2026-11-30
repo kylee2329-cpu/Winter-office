@@ -1,14 +1,17 @@
 /* Pochua lake greenhouse office frame: service worker.
    Same path/scope as the previous Winter Studio worker (./sw.js, scope ./),
    so already-installed frames upgrade in place. The new VERSION removes every
-   old cache, including winter-studio-v1..v7.
+   old cache, including winter-studio-v1..v7 and pochua-greenhouse-v1..v10.
+   v11: location weather. The new js/weather.js deletes the v10 Gwanggyo
+   localStorage forecast, so a default (송파) screen never shows it.
    - app shell: cache first (versioned)
    - js/* and css/*: network first, cached fallback offline
    - audio/video and Range requests: never intercepted
-   - cross-origin (api.met.no weather): never intercepted; weather.js keeps
-     its own localStorage cache and honours MET's Expires header.
+   - cross-origin (api.met.no weather, api.bigdatacloud.net region name):
+     never intercepted or cached here; weather.js keeps its own per-place
+     localStorage cache and honours MET's Expires header.
 */
-const VERSION = 'pochua-greenhouse-v10';
+const VERSION = 'pochua-greenhouse-v11';
 const SHELL = [
   './',
   './index.html',

@@ -1,7 +1,7 @@
 {
   "name": "포츄아 호숫가 온실 · Pochua Office",
   "short_name": "포츄아 온실",
-  "description": "포츄아 호숫가 온실 사무실 액자: 광교·영통 날씨와 시계, 업무시간 수면 모드",
+  "description": "포츄아 호숫가 온실 사무실 액자: 현재 위치(기본 송파) 날씨와 서울 시계, 업무시간 수면 모드",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

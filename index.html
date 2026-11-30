@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#dfe5cf">
-<meta name="description" content="포츄아 호숫가 온실 사무실 액자: 광교 날씨와 시계, 평일 09:30–18:00 운영">
+<meta name="description" content="포츄아 호숫가 온실 사무실 액자: 현재 위치(기본 송파) 날씨와 서울 시계, 평일 09:30–18:00 운영">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -32,12 +32,13 @@
       <!-- live clock + weather, placed where the concept art showed sample text -->
       <section id="clock" data-qa="clock" aria-label="현재 시각과 날씨">
         <time id="clockTime" data-qa="clock-time" class="clock-time" datetime="">--:--</time>
-        <div id="weather" data-qa="weather" class="weather" data-state="loading">
+        <div id="weather" data-qa="weather" class="weather" data-state="loading" data-place="locating">
           <span class="wx-icon" id="wxIcon" aria-hidden="true"></span>
           <span class="wx-text">
-            <span class="wx-place">광교</span>
+            <span id="wxPlace" class="wx-place" data-qa="weather-place">위치 확인 중</span>
+            <span id="wxPlaceTag" class="wx-tag" data-qa="weather-place-kind" hidden></span>
             <span class="wx-sep" aria-hidden="true">·</span>
-            <span id="wxSky" data-qa="weather-sky">날씨 불러오는 중</span>
+            <span id="wxSky" data-qa="weather-sky">날씨 준비 중</span>
             <span id="wxTemp" data-qa="weather-temp" class="wx-temp"></span>
           </span>
         </div>
@@ -102,15 +103,24 @@
     <h2>출처</h2>
     <p>날씨 데이터: <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>
       Locationforecast 2.0 (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>,
-      Norwegian Meteorological Institute). 광교호수공원(37.282, 127.065) 지점 <strong>예보값</strong>이며 실측이 아닙니다.
-      기온은 앞뒤 1시간 예보를 현재 시각으로 보간한 값이고, 강수는 지금 시간대(1시간) 예보량입니다.
-      키 없이 상업적으로 쓸 수 있고 브라우저에서 바로 받을 수 있는 광교 인근 실측 공개 자료가 없어 예보를 씁니다.</p>
+      Norwegian Meteorological Institute). 표시값은 <strong>예보값</strong>이며 실측이 아닙니다.
+      기온은 앞뒤 1시간 예보를 현재 시각으로 보간한 값이고, 강수는 지금 시간대(1시간) 예보량입니다.</p>
+    <p>지역명: <a href="https://www.bigdatacloud.com/free-api/free-reverse-geocode-to-city-api" target="_blank" rel="noopener">BigDataCloud</a>
+      무료 클라이언트 역지오코딩(키 없음, 상업적 이용 허용, 기기 현재 위치에만 사용).</p>
+    <p class="info-privacy" data-qa="privacy"><strong>위치 정보</strong>: 처음 열 때 브라우저가 위치 권한을 물어요.
+      허용하면 기기 위치의 날씨와 지역명을 보여 주고 "현재 위치"로 표시해요. 거부하거나 위치를 못 받으면(미지원·오류·응답 없음)
+      <strong>기본 위치 송파</strong>(37.5145, 127.1059) 예보를 "기본 위치"로 표시해요.
+      정확한 좌표는 이 화면 메모리에서만 쓰고 저장하지 않아요. 날씨 조회에는 소수점 2자리(약 1 km)로 줄인 좌표를 MET Norway에,
+      지역명 조회에는 소수점 3자리(약 100 m)로 줄인 좌표를 BigDataCloud에 보내요. 지역명은 약 1 km 칸마다 한 번만 묻고 이 기기에 기억해요.
+      두 서비스는 요청한 기기의 IP 주소도 받으며, BigDataCloud는 좌표와 IP를 개인과 연결하지 않고 IP 위치 정확도 개선에 쓴다고 밝히고 있어요.
+      이 기기 저장소(localStorage)에는 1 km 단위 칸 이름, 예보, 지역명만 남아요. 15분마다, 화면이 다시 보일 때 위치를 다시 확인해 기기를 옮기면 따라가요.
+      다시 확인에 실패하면 이전 위치를 쓰지 않고 바로 기본 위치 송파로 바꾸며, 위치를 다시 받으면 현재 위치로 돌아와요.</p>
     <div id="musicCredits"><p>음악 출처는 음악이 준비되면 여기에 표시됩니다.</p></div>
     <p class="info-sched">켜지는 시간: 서울 기준 월~금 09:30–18:00. 평일 18:00 이후와 토·일은 수면 모드(애니메이션·음악 꺼짐)입니다.</p>
     <button type="button" id="btnInfoClose" class="btn-text">닫기</button>
   </aside>
 
-  <footer id="attrib" data-qa="attribution"><a href="https://api.met.no/" target="_blank" rel="noopener">날씨 예보: MET Norway</a></footer>
+  <footer id="attrib" data-qa="attribution"><a href="https://api.met.no/" target="_blank" rel="noopener">날씨 예보: MET Norway</a> · <a href="https://www.bigdatacloud.com/" target="_blank" rel="noopener">지역명: BigDataCloud</a></footer>
 
   <!-- Load order (all defer, executed in this order after parsing):
        1) effects.js (site root) -> window.GreenhouseFX  (other agent)

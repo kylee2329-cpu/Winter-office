@@ -185,15 +185,28 @@
     wind: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 18h24a5 5 0 1 0-5-5M6 26h32a5 5 0 1 1-5 5M6 34h16"/></svg>',
     none: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M14 34h21a8 8 0 0 0 0-16 11 11 0 0 0-21 2.5A7 7 0 0 0 14 34z" stroke-dasharray="4 5"/></svg>'
   };
+  // place line: "<지역명> [현재 위치]" or "송파 [기본 위치]"; never a name from another place
+  function placeInfo() {
+    const pl = (wx && wx.place) || { kind: 'locating', label: '위치 확인 중' };
+    const kind = pl.kind === 'current' || pl.kind === 'default' ? pl.kind : 'locating';
+    const tag = kind === 'current' ? (pl.name ? '현재 위치' : '') : kind === 'default' ? '기본 위치' : '';
+    const why = kind === 'default' && pl.reasonText ? pl.reasonText : '';
+    return { kind: kind, label: pl.label || (kind === 'default' ? '송파' : kind === 'current' ? '현재 위치' : '위치 확인 중'), tag: tag, why: why };
+  }
   function renderWeather() {
     const box = $('weather');
     const has = wx && wx.status !== 'error' && wx.status !== 'loading' && wx.temp != null;
+    const pi = placeInfo();
     box.dataset.state = wx ? wx.status : 'loading';
+    box.dataset.place = pi.kind;
+    const elPlace = $('wxPlace'), elTag = $('wxPlaceTag');   // absent only if an old index.html is cached
+    if (elPlace) elPlace.textContent = pi.label;
+    if (elTag) { elTag.textContent = pi.tag; elTag.hidden = !pi.tag; }
     if (!has) {
       $('wxIcon').innerHTML = ICONS.none;
-      $('wxSky').textContent = wx && wx.status === 'error' ? '날씨 연결 안 됨' : '날씨 불러오는 중';
+      $('wxSky').textContent = wx && wx.status === 'error' ? '날씨 연결 안 됨' : (pi.kind === 'locating' ? '날씨 준비 중' : '날씨 불러오는 중');
       $('wxTemp').textContent = '';
-      $('wxSub').textContent = wx && wx.status === 'error' ? '잠시 후 다시 시도해요' : '';
+      $('wxSub').textContent = wx && wx.status === 'error' ? '잠시 후 다시 시도해요' : (pi.why || '');
       $('sleepWeather').textContent = '';
       box.removeAttribute('title');
       return;
@@ -210,9 +223,11 @@
     }
     sub += (sub ? ' · ' : '') + '예보 ' + hhmm(wx.basisTime || now()) + ' 기준';
     if (wx.status === 'stale' && wx.fetchedAt) sub += ' · 마지막 갱신 ' + hhmm(wx.fetchedAt) + ' · 연결 확인 중';
+    if (pi.why) sub += ' · ' + pi.why;
     $('wxSub').textContent = sub;
-    box.setAttribute('title', '광교호수공원 지점 MET Norway 예보값 (실측 아님)' + (wx.fetchedAt ? ' · ' + hhmm(wx.fetchedAt) + ' 받음' : ''));
-    $('sleepWeather').textContent = '광교 ' + wx.sky + ' ' + temp + ' (예보)';
+    const where = pi.kind === 'current' ? (pi.tag ? pi.label + ' (현재 위치, 약 1 km 단위)' : '현재 위치 (약 1 km 단위, 지역명 확인 안 됨)') : (pi.label + ' (기본 위치' + (pi.why ? ': ' + pi.why : '') + ')');
+    box.setAttribute('title', where + ' · MET Norway 예보값 (실측 아님)' + (wx.fetchedAt ? ' · ' + hhmm(wx.fetchedAt) + ' 받음' : ''));
+    $('sleepWeather').textContent = pi.label + (pi.tag ? '(' + pi.tag + ')' : '') + ' ' + wx.sky + ' ' + temp + ' (예보)';
   }
 
   // ---------- manual weather test ----------
@@ -444,7 +459,7 @@
         nextBoundaryKst: pad(b.mo) + '-' + pad(b.d) + ' ' + pad(b.h) + ':' + pad(b.mi),
         weather: wx ? { status: wx.status, source: wx.source, temp: wx.temp, sky: wx.sky, symbol: wx.symbol, precip: wx.precip,
                         precipHours: wx.precipHours, precipFrom: wx.precipFrom, basisTime: wx.basisTime, wind: wx.wind,
-                        fetchedAt: wx.fetchedAt, validTime: wx.validTime, error: wx.error } : null,
+                        fetchedAt: wx.fetchedAt, validTime: wx.validTime, error: wx.error, place: wx.place || null } : null,
         weatherTest: wxTest, fxMode: p.mode, realFxMode: p.realMode, fxActive: p.active, isDay: p.isDay, wind: p.wind,
         fxLoaded: !!fx(), musicLoaded: !!music(), music: musicState()
       };
