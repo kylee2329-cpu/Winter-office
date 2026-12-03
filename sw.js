@@ -18,8 +18,8 @@
    Old Safari (iOS 12): no navigation preload, and a redirected response is
    never cached as index.html (Safari refuses redirected navigation replies).
 */
-const VERSION = 'pochua-greenhouse-v13';
-const REV = '13';
+const VERSION = 'pochua-greenhouse-v14';
+const REV = '14';
 const SHELL = [
   './',
   './index.html',

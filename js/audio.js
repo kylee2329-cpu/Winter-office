@@ -1,7 +1,7 @@
 /* =============================================================
    Pochua Office — office music engine (js/audio.js)
    -------------------------------------------------------------
-   20 real recordings, no synthesis / MIDI / beeps:
+   50 real recordings (20 classic + 15 jazz + 15 Christmas carols), no synthesis / MIDI / beeps:
      · 01–10: MP3s already shipped in Winter-office v7 (assets/audio/)
      · 11–20: MP3s downloaded unchanged from Wikimedia Commons (public
        domain / CC BY 3.0) and served same-origin from assets/audio/.
@@ -141,7 +141,185 @@
       title: 'String Quartet No. 10, Op. 51 — III. Romanza', composer: 'Antonín Dvořák',
       performer: 'Musopen String Quartet', license: 'Public domain (Musopen)',
       source: CM + 'Dvo%C5%99%C3%A1k_-_String_Quartet_No._10_in_E_flat_major,_Op._51_(B92)_-_III._Romanza._Andante_con_moto_(Musopen_String_Quartet).flac' }
+    ,{ id: 'carol-jingle-bells-calm', genre: 'carol', remote: false, dur: 142,
+      src: 'assets/audio/21-carol-jingle-bells-calm.mp3',
+      title: 'Jingle Bells (Calm)', composer: 'James Lord Pierpont (arr. Kevin MacLeod)',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Jingle_Bells_(Calm)_(ISRC_USUAN1100188).mp3' },
+    { id: 'carol-silent-night', genre: 'carol', remote: false, dur: 198,
+      src: 'assets/audio/22-carol-silent-night.mp3',
+      title: 'Silent Night', composer: 'Franz Xaver Gruber',
+      performer: 'Singing Sergeants, United States Air Force Band', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Silent_Night_-_Singing_Sergeants_-_United_States_Air_Force_Band.mp3' },
+    { id: 'carol-of-the-bells', genre: 'carol', remote: false, dur: 165,
+      src: 'assets/audio/23-carol-of-the-bells.mp3',
+      title: 'Carol of the Bells', composer: 'Mykola Leontovych',
+      performer: 'Concert Band, United States Air Force Band of the Rockies', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Carol_of_the_Bells_-_Concert_Band_-_United_States_Air_Force_Band_of_the_Rockies.mp3' },
+    { id: 'carol-coventry-carol', genre: 'carol', remote: false, dur: 49,
+      src: 'assets/audio/24-carol-coventry-carol.mp3',
+      title: 'Coventry Carol', composer: 'Traditional English Carol',
+      performer: 'Concert Band, United States Air Force Band', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Coventry_Carol_-_Concert_Band_-_United_States_Air_Force_Band.mp3' },
+    { id: 'carol-joy-to-the-world', genre: 'carol', remote: false, dur: 268,
+      src: 'assets/audio/25-carol-joy-to-the-world.mp3',
+      title: 'Joy to the World', composer: 'George Frideric Handel / Lowell Mason',
+      performer: 'Diplomats, United States Air Force Band', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Joy_to_the_World_-_Diplomats_-_United_States_Air_Force_Band.mp3' },
+    { id: 'carol-away-in-a-manger', genre: 'carol', remote: false, dur: 340,
+      src: 'assets/audio/26-carol-away-in-a-manger.mp3',
+      title: 'Away in a Manger (Jazz Big Band)', composer: 'James R. Murray',
+      performer: 'Airmen of Note, United States Air Force Band', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Away_in_a_Manger_-_Airmen_of_Note_-_United_States_Air_Force_Band.mp3' },
+    { id: 'carol-jingle-bells-2020', genre: 'carol', remote: false, dur: 133,
+      src: 'assets/audio/27-carol-jingle-bells-2020.mp3',
+      title: 'Jingle Bells (2020)', composer: 'James Lord Pierpont',
+      performer: 'Starlifter & Roots in Blue, United States Air Force Band of Mid-America', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Jingle_Bells_(2020)_-_Starlifter_and_Roots_in_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3' },
+    { id: 'jazz-brunch', genre: 'jazz', remote: false, dur: 323,
+      src: 'assets/audio/28-jazz-brunch.mp3',
+      title: 'Jazz Brunch', composer: 'Kevin MacLeod',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Jazz_Brunch_(ISRC_USUAN1700074).mp3' },
+    { id: 'jazz-airport-lounge', genre: 'jazz', remote: false, dur: 308,
+      src: 'assets/audio/29-jazz-airport-lounge.mp3',
+      title: 'Airport Lounge', composer: 'Kevin MacLeod',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Airport_Lounge_(ISRC_USUAN1100806).mp3' },
+    { id: 'jazz-backbay-lounge', genre: 'jazz', remote: false, dur: 267,
+      src: 'assets/audio/30-jazz-backbay-lounge.mp3',
+      title: 'Backbay Lounge', composer: 'Kevin MacLeod',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Backbay_Lounge_(ISRC_USUAN1700068).mp3' },
+    { id: 'jazz-bossa-antigua', genre: 'jazz', remote: false, dur: 283,
+      src: 'assets/audio/31-jazz-bossa-antigua.mp3',
+      title: 'Bossa Antigua', composer: 'Kevin MacLeod',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Bossa_Antigua_(ISRC_USUAN1700069).mp3' },
+    { id: 'jazz-casa-bossa-nova', genre: 'jazz', remote: false, dur: 242,
+      src: 'assets/audio/32-jazz-casa-bossa-nova.mp3',
+      title: 'Casa Bossa Nova', composer: 'Kevin MacLeod',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Casa_Bossa_Nova_(ISRC_USUAN1600012).mp3' },
+    { id: 'jazz-porch-swing-days', genre: 'jazz', remote: false, dur: 216,
+      src: 'assets/audio/33-jazz-porch-swing-days.mp3',
+      title: 'Porch Swing Days (Slower)', composer: 'Kevin MacLeod',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Porch_Swing_Days_-_slower_(ISRC_USUAN1100715).mp3' },
+    { id: 'jazz-alice-in-wonderland', genre: 'jazz', remote: false, dur: 205,
+      src: 'assets/audio/34-jazz-alice-in-wonderland.mp3',
+      title: 'Alice in Wonderland (Jazz)', composer: 'Sammy Fain',
+      performer: 'Dimensions in Blue, United States Air Force Band of the West', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Alice_in_Wonderland_-_Dimensions_in_Blue_-_United_States_Air_Force_Band_of_the_West.mp3' },
+    { id: 'jazz-kuri', genre: 'jazz', remote: false, dur: 266,
+      src: 'assets/audio/35-jazz-kuri.mp3',
+      title: 'Kuri (Jazz)', composer: 'United States Air Force Band',
+      performer: 'Shades of Blue, United States Air Force Band of Mid-America', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Kuri_-_Shades_of_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3' }
+    ,{ id: 'carol-we-wish-you', genre: 'carol', remote: false, dur: 138,
+      src: 'assets/audio/36-carol-we-wish-you.mp3',
+      title: 'We Wish You a Merry Christmas', composer: 'Traditional English Carol (arr. Kevin MacLeod)',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'We_Wish_you_a_Merry_Christmas_(ISRC_USUAN1100369).mp3' },
+    { id: 'carol-oh-holy-night', genre: 'carol', remote: false, dur: 242,
+      src: 'assets/audio/37-carol-oh-holy-night.mp3',
+      title: 'O Holy Night', composer: 'Adolphe Adam (arr. Kevin MacLeod)',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Oh_Holy_Night_(ISRC_USUAN1100127).mp3' },
+    { id: 'carol-angels-on-high', genre: 'carol', remote: false, dur: 146,
+      src: 'assets/audio/38-carol-angels-on-high.mp3',
+      title: 'Angels We Have Heard on High', composer: 'Traditional French Carol (arr. Kevin MacLeod)',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Angels_We_Have_Heard_on_High_(ISRC_USUAN1100329).mp3' },
+    { id: 'carol-the-first-noel', genre: 'carol', remote: false, dur: 217,
+      src: 'assets/audio/39-carol-the-first-noel.mp3',
+      title: 'The First Noel (2020)', composer: 'Traditional English Carol',
+      performer: 'Starlifter & Roots in Blue, United States Air Force Band of Mid-America', license: 'Public domain (U.S. Government work)',
+      source: CM + 'The_First_Noel_(2020)_-_Starlifter_and_Roots_in_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3' },
+    { id: 'carol-hark-herald-angels', genre: 'carol', remote: false, dur: 115,
+      src: 'assets/audio/40-carol-hark-herald-angels.mp3',
+      title: 'Hark! The Herald Angels Sing', composer: 'Felix Mendelssohn',
+      performer: 'Singing Sergeants, United States Air Force Band', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Hark_the_Herald_Angels_Sing_-_Singing_Sergeants_-_United_States_Air_Force_Band.mp3' },
+    { id: 'carol-o-christmas-tree', genre: 'carol', remote: false, dur: 347,
+      src: 'assets/audio/41-carol-o-christmas-tree.mp3',
+      title: 'O Christmas Tree (Jazz Big Band)', composer: 'Traditional German Carol',
+      performer: 'Airmen of Note, United States Air Force Band', license: 'Public domain (U.S. Government work)',
+      source: CM + 'O_Christmas_Tree_-_Airmen_of_Note_-_United_States_Air_Force_Band.mp3' },
+    { id: 'carol-winter-wonderland', genre: 'carol', remote: false, dur: 364,
+      src: 'assets/audio/42-carol-winter-wonderland.mp3',
+      title: 'Winter Wonderland (Jazz Big Band)', composer: 'Felix Bernard',
+      performer: 'Airmen of Note, United States Air Force Band', license: 'Public domain (U.S. Government work)',
+      source: CM + '05-The_Airmen_of_Note-Christmas_Time_is_Here-Winter_Wonderland.mp3' },
+    { id: 'carol-frosty-the-snowman', genre: 'carol', remote: false, dur: 367,
+      src: 'assets/audio/43-carol-frosty-the-snowman.mp3',
+      title: 'Frosty the Snowman (Jazz Big Band)', composer: 'Walter Rollins / Steve Nelson',
+      performer: 'Airmen of Note, United States Air Force Band', license: 'Public domain (U.S. Government work)',
+      source: CM + '11-The_Airmen_of_Note-Christmas_Time_is_Here-Frosty_the_Snowman.mp3' },
+    { id: 'jazz-modern-samba', genre: 'jazz', remote: false, dur: 249,
+      src: 'assets/audio/44-jazz-modern-samba.mp3',
+      title: 'Modern Jazz Samba', composer: 'Kevin MacLeod',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Modern_Jazz_Samba_(ISRC_USUAN1100153).mp3' },
+    { id: 'jazz-hot-swing', genre: 'jazz', remote: false, dur: 50,
+      src: 'assets/audio/45-jazz-hot-swing.mp3',
+      title: 'Hot Swing', composer: 'Kevin MacLeod',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Hot_Swing_(ISRC_USUAN1100202).mp3' },
+    { id: 'jazz-poppers-prosecco', genre: 'jazz', remote: false, dur: 194,
+      src: 'assets/audio/46-jazz-poppers-prosecco.mp3',
+      title: 'Poppers and Prosecco', composer: 'Kevin MacLeod',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Poppers_and_Prosecco_(ISRC_USUAN1700014).mp3' },
+    { id: 'jazz-porch-swing-faster', genre: 'jazz', remote: false, dur: 185,
+      src: 'assets/audio/47-jazz-porch-swing-faster.mp3',
+      title: 'Porch Swing Days (Faster)', composer: 'Kevin MacLeod',
+      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
+      source: CM + 'Porch_Swing_Days_-_faster_(ISRC_USUAN1100716).mp3' },
+    { id: 'jazz-like-seamus', genre: 'jazz', remote: false, dur: 381,
+      src: 'assets/audio/48-jazz-like-seamus.mp3',
+      title: 'Like Seamus (Jazz)', composer: 'United States Air Force Band',
+      performer: 'Shades of Blue, United States Air Force Band of Mid-America', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Like_Seamus_-_Shades_of_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3' },
+    { id: 'jazz-shrinking-violet', genre: 'jazz', remote: false, dur: 289,
+      src: 'assets/audio/49-jazz-shrinking-violet.mp3',
+      title: 'Shrinking Violet (Jazz)', composer: 'United States Air Force Band',
+      performer: 'Shades of Blue, United States Air Force Band of Mid-America', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Shrinking_Violet_-_Shades_of_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3' },
+    { id: 'jazz-come-may', genre: 'jazz', remote: false, dur: 383,
+      src: 'assets/audio/50-jazz-come-may.mp3',
+      title: 'Come May (Jazz)', composer: 'United States Air Force Band',
+      performer: 'Dimensions in Blue, United States Air Force Band of the West', license: 'Public domain (U.S. Government work)',
+      source: CM + 'Come_May_-_Dimensions_in_Blue_-_United_States_Air_Force_Band_of_the_West.mp3' }
   ];
+
+  /* Interleave classic, jazz, and Christmas carols evenly in shuffled order */
+  function shuffleList(arr) {
+    var a = arr.slice(), i, j, tmp;
+    for (i = a.length - 1; i > 0; i--) {
+      j = Math.floor(Math.random() * (i + 1));
+      tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+  function buildMixedOrder(list) {
+    var classic = [], jazz = [], carol = [], i, out = [];
+    for (i = 0; i < list.length; i++) {
+      if (list[i].genre === 'jazz') jazz.push(list[i]);
+      else if (list[i].genre === 'carol') carol.push(list[i]);
+      else classic.push(list[i]);
+    }
+    classic = shuffleList(classic);
+    jazz = shuffleList(jazz);
+    carol = shuffleList(carol);
+    while (classic.length || jazz.length || carol.length) {
+      if (classic.length) out.push(classic.shift());
+      if (jazz.length) out.push(jazz.shift());
+      if (carol.length) out.push(carol.shift());
+    }
+    return out;
+  }
+  TRACKS = buildMixedOrder(TRACKS);
 
   var VOLUME = 0.55;          // target gain (desktop; iOS ignores volume)
   var FADE_IN = 1.8, FADE_OUT = 2.4, TICK = 60;
