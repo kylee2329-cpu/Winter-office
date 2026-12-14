@@ -1,16 +1,18 @@
-/* Pochua lake greenhouse office frame (v13)
-   One 16:9 stage (1920x1080 design units). --u = 1 design pixel on screen.
+/* Pochua Winter Office frame (v15)
+   One 4:3 stage (1920x1440 design units) — the artwork is 4:3, so a 16:9 or
+   portrait screen shows the whole piece with the blurred #bg in the margins.
+   --u = 1 design pixel on screen.
 
    Old-WebKit rule (iPad mini 2, iOS 12 Safari 12): no `inset`, no
-   min()/max()/clamp(), no dvh, no flex `gap`, no :focus-visible. Every size
-   that depends on the real visible viewport (Safari toolbars shrink
+   min()/max()/clamp(), no dvh, no `aspect-ratio`, no flex `gap`, no :focus-visible.
+   Every size that depends on the real visible viewport (Safari toolbars shrink
    innerHeight) is computed in js/app.js (computeLayout) and written as px
    custom properties on <html>. The values below are first-paint fallbacks. */
 :root {
   --vw: 100vw;
   --vh: 100vh;
-  --sw: 100vw;               /* stage width  (JS: cover / contain / forced contain) */
-  --sh: 56.25vw;             /* stage height */
+  --sw: 100vw;               /* stage width  (JS: the 4:3 box inside the screen) */
+  --sh: 75vw;                /* stage height = sw * 3/4 */
   --u: 0.0520833vw;          /* 100vw / 1920 */
   --clock-r: 5.47vw;
   --clock-t: 5.6vw;
@@ -41,8 +43,8 @@ html, body {
 
 #bg {
   position: fixed; top: -6%; right: -6%; bottom: -6%; left: -6%; z-index: 0;
-  background-color: #e4e7d6;
-  background-image: url("../assets/greenhouse.jpg");   /* iOS 12 has no WebP; app.js swaps in the loaded scene image */
+  background-color: #f3e7da;
+  background-image: url("../assets/images/wo/cartoon_01.jpg");   /* app.js swaps in the piece on screen */
   background-position: center; background-size: cover; background-repeat: no-repeat;
   -webkit-filter: blur(36px) saturate(1.05); filter: blur(36px) saturate(1.05);
   -webkit-transform: scale(1.1); transform: scale(1.1);
@@ -69,11 +71,37 @@ html, body {
   -webkit-user-drag: none;
 }
 #stage.ready img { opacity: 1; }
-#stage canvas { pointer-events: none; }
+#stage canvas { pointer-events: none; z-index: 3; }
+
+/* ---------- art slideshow (js/gallery.js): two crossfading 4:3 layers ---------- */
+#gallery { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; overflow: hidden; background: #f7efe4; }
+#gallery .slide {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  opacity: 0; -webkit-transition: opacity 1.2s var(--ease); transition: opacity 1.2s var(--ease);
+}
+#gallery .slide.is-front { opacity: 1; }
+#gallery .slide.no-fade { -webkit-transition: none; transition: none; }
+#gallery .slide img, #gallery .slide video {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block;
+  object-fit: cover; opacity: 1;
+  -webkit-user-drag: none;
+}
+/* a first-paint placeholder until gallery.js paints its layers (same 4:3 crop) */
+#gallery > img.slide {
+  opacity: 1; -webkit-transition: none; transition: none; object-fit: cover;
+}
+
+/* soft light behind the clock: keeps the time readable on any picture */
+#veil {
+  position: absolute; top: 0; right: 0; width: 74%; height: 46%; z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 100% 0%, rgba(255, 253, 246, .82) 0%, rgba(255, 252, 244, .46) 38%, rgba(255, 252, 244, 0) 72%);
+}
+body.sleeping #veil { opacity: .5; }
 
 /* ---------- clock + weather (where the concept's sample text was) ---------- */
 #clock {
-  position: absolute; z-index: 3;
+  position: absolute; z-index: 4;
   /* design position: right edge x=1815, top y=110. JS keeps it inside the
      visible area when cover mode crops the stage (e.g. 21:9). */
   right: var(--clock-r);
@@ -239,6 +267,11 @@ body.ui-visible #hud, body.kbd #hud:focus-within {
 #info h2 { margin: 0 0 8px; font-size: 18px; }
 #info a { color: #a3134c; }
 #info ul { padding-left: 18px; margin: 4px 0 8px; }
+#info .info-credit {
+  margin: 2px 0 10px; padding: 8px 10px; border-radius: 10px;
+  background: rgba(61, 86, 52, .08); font-size: 12.5px; line-height: 1.45; color: #3b4d33;
+  -webkit-user-select: text; user-select: text;
+}
 
 /* ---------- notices (fit lock / update), created by app.js ---------- */
 #notice {
@@ -319,6 +352,10 @@ body.kbd #sleep button:focus { outline-color: #e9b8c8; }
   }
   .weather > * + * { margin-left: 6px; }
   .wx-sub { font-size: 3vw; font-size: var(--p-sub-fs, 3vw); }
+  #veil {
+    width: 100%; height: 34%;
+    background: radial-gradient(ellipse at 50% 0%, rgba(255, 253, 246, .86) 0%, rgba(255, 252, 244, .5) 40%, rgba(255, 252, 244, 0) 74%);
+  }
   .fx-badge { font-size: 13px; max-width: 92vw; white-space: normal; text-align: center; }
   .fx-grid { grid-template-columns: repeat(3, 1fr); }
   #hud { max-width: 96vw; overflow-x: auto; -webkit-overflow-scrolling: touch; }

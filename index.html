@@ -3,32 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#dfe5cf">
-<meta name="description" content="포츄아 호숫가 온실 사무실 액자: 현재 위치(기본 송파) 날씨와 서울 시계, 평일 09:30–17:30 운영">
+<meta name="theme-color" content="#f6ecdf">
+<meta name="description" content="포츄아 윈터 오피스 액자: 카툰·라인아트 10장과 보사노바·재즈·시티팝 17곡, 현재 위치(기본 송파) 날씨와 서울 시계, 평일 09:30–17:30 운영">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="포츄아 온실">
-<meta name="pochua-build" content="v14">
+<meta name="apple-mobile-web-app-title" content="포츄아 윈터">
+<meta name="pochua-build" content="v15">
 <meta name="format-detection" content="telephone=no">
-<title>포츄아 호숫가 온실 · Pochua Office</title>
+<title>포츄아 윈터 오피스 · Pochua Winter Office</title>
+<script>
+/* QA hook: remembers uncaught errors and console.error calls so a deploy can be
+   checked from the frame itself — window.__office.errors() / [data-qa=errors].
+   Console behaviour is unchanged (every call is forwarded). */
+(function () {
+  var log = window.__errors = [];
+  function add(kind, a, b) {
+    if (log.length > 40) return;
+    log.push({ kind: kind, text: String(a || '') + (b ? ' ' + String(b) : ''), at: new Date().getTime() });
+  }
+  window.addEventListener('error', function (e) {
+    add('error', (e && e.message) || 'error', (e && e.filename ? e.filename + ':' + e.lineno : ''));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    add('unhandledrejection', (r && (r.message || r)) || 'rejection');
+  });
+  var ce = window.console && console.error;
+  if (ce) {
+    console.error = function () { add('console.error', Array.prototype.join.call(arguments, ' ')); return ce.apply(console, arguments); };
+  }
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="preload" as="image" href="assets/greenhouse.webp" type="image/webp">
-<!-- iOS 12 (Safari 12) has no WebP: <picture> falls back to greenhouse.jpg -->
+<link rel="preload" as="image" href="assets/images/wo/cartoon_01.jpg">
 <link rel="preconnect" href="https://api.met.no" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=14">
+<link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body class="booting">
   <div id="bg" aria-hidden="true"></div>
 
   <main id="stageWrap">
-    <div id="stage" role="img" aria-label="벚꽃 핀 호숫가가 보이는 유리 온실, 나무 테이블 위의 분홍색 포츄아 제품과 체리 장식">
-      <picture>
-        <source srcset="assets/greenhouse-1280.webp 1280w, assets/greenhouse.webp 1920w" sizes="100vw" type="image/webp">
-        <img id="scene" src="assets/greenhouse.jpg" width="1920" height="1080" alt="" decoding="async" fetchpriority="high">
-      </picture>
+    <div id="stage" role="img" aria-label="포츄아 윈터 오피스 디지털 액자: 카툰과 라인아트 그림이 번갈아 바뀌고 시계와 날씨가 함께 보입니다">
+      <!-- art slideshow: filled by js/gallery.js (two crossfading 4:3 layers) -->
+      <div id="gallery" data-qa="gallery" aria-hidden="true"><img class="slide first" src="assets/images/wo/cartoon_01.jpg" alt=""></div>
+      <!-- soft light behind the clock so it stays readable on every picture -->
+      <div id="veil" aria-hidden="true"></div>
       <!-- weather layer: drawn by effects.js (window.GreenhouseFX) -->
       <canvas id="weatherfx" data-qa="fx-canvas" aria-hidden="true"></canvas>
 
@@ -64,7 +86,7 @@
   <!-- first-touch overlay (browsers only allow sound after a gesture) -->
   <section id="start" data-qa="start" role="dialog" aria-modal="false" aria-labelledby="startTitle" hidden>
     <div class="start-card">
-      <h1 id="startTitle">포츄아 호숫가 온실</h1>
+      <h1 id="startTitle">포츄아 윈터 오피스</h1>
       <p id="startDesc">한 번 눌러 음악과 전체화면을 켜 주세요.</p>
       <button type="button" id="btnStart" class="btn-primary">음악 켜기 &amp; 전체화면</button>
       <button type="button" id="btnStartQuiet" class="btn-text">소리 없이 보기</button>
@@ -119,24 +141,27 @@
       이 기기 저장소(localStorage)에는 1 km 단위 칸 이름, 예보, 지역명만 남아요. 15분마다, 화면이 다시 보일 때 위치를 다시 확인해 기기를 옮기면 따라가요.
       다시 확인에 실패하면 이전 위치를 쓰지 않고 바로 기본 위치 송파로 바꾸며, 위치를 다시 받으면 현재 위치로 돌아와요.</p>
     <div id="musicCredits"><p>음악 출처는 음악이 준비되면 여기에 표시됩니다.</p></div>
-    <p class="info-sched">켜지는 시간: 서울 기준 월~금 09:30–17:30. 평일 17:30 이후와 토·일은 수면 모드(애니메이션·음악 꺼짐)입니다.</p>
+    <p id="musicCreditLine" class="info-credit" data-qa="music-credit" hidden></p>
+    <p class="info-sched">켜지는 시간: 서울 기준 월~금 09:30–17:30. 평일 17:30 이후와 토·일은 수면 모드(그림 전환·음악 꺼짐)입니다.</p>
     <button type="button" id="btnInfoClose" class="btn-text">닫기</button>
   </aside>
 
   <footer id="attrib" data-qa="attribution"><a href="https://api.met.no/" target="_blank" rel="noopener">날씨 예보: MET Norway</a> · <a href="https://www.bigdatacloud.com/" target="_blank" rel="noopener">지역명: BigDataCloud</a></footer>
 
   <!-- Load order (all defer, executed in this order after parsing):
-       1) effects.js (site root) -> window.GreenhouseFX  (other agent)
-       2) js/audio.js            -> window.OfficeMusic   (other agent)
-       3) js/weather.js          -> window.OfficeWeather
-       4) js/app.js              -> clock, schedule, HUD; wires the three above.
-       app.js tolerates 1) or 2) failing / loading late. -->
+       1) effects.js (site root) -> window.GreenhouseFX
+       2) js/gallery.js          -> window.OfficeGallery  (art slideshow)
+       3) js/audio.js            -> window.OfficeMusic
+       4) js/weather.js          -> window.OfficeWeather
+       5) js/app.js              -> clock, schedule, HUD; wires the four above.
+       app.js tolerates any of 1)–4) failing / loading late. -->
   <div id="notice" data-qa="notice" role="status" aria-live="polite" hidden></div>
 
-  <!-- ?v=14: revisioned with sw.js REV and <meta name="pochua-build"> -->
-  <script src="effects.js?v=14" defer></script>
-  <script src="js/audio.js?v=14" defer></script>
-  <script src="js/weather.js?v=14" defer></script>
-  <script src="js/app.js?v=14" defer></script>
+  <!-- ?v=15: revisioned with sw.js REV and <meta name="pochua-build"> -->
+  <script src="effects.js?v=15" defer></script>
+  <script src="js/gallery.js?v=15" defer></script>
+  <script src="js/audio.js?v=15" defer></script>
+  <script src="js/weather.js?v=15" defer></script>
+  <script src="js/app.js?v=15" defer></script>
 </body>
 </html>

@@ -1,12 +1,19 @@
 /* =============================================================
    Pochua Office — office music engine (js/audio.js)
    -------------------------------------------------------------
-   50 real recordings (20 classic + 15 jazz + 15 Christmas carols), no synthesis / MIDI / beeps:
-     · 01–10: MP3s already shipped in Winter-office v7 (assets/audio/)
-     · 11–20: MP3s downloaded unchanged from Wikimedia Commons (public
-       domain / CC BY 3.0) and served same-origin from assets/audio/.
-       The Commons URL is kept in `stream` for reference only.
-     Credits: assets/audio/CREDITS.md
+   v15 (winter-office renewal, playlist from the Pochüa asset package of
+   2026-12-15): 17 instrumental tracks — bossa nova / jazz / city pop.
+   No classical, no carols, no vocals. Every 45-minute cycle plays each
+   track exactly once in a fresh shuffle.
+     · 01–09: self-produced MP3s (128 kbps stereo 44.1 kHz, −14.3 dB mean),
+       shipped same-origin in assets/audio/ (20.9 MB)
+     · 10–17: Kevin MacLeod (incompetech.com), streamed from incompetech
+       under CC BY 4.0 — the attribution line below must stay visible in
+       the frame's ⓘ panel while these play:
+         Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 4.0
+       incompetech answers with Cache-Control: no-store, so each remote
+       track is fetched again when it comes round (~61 MB per full cycle).
+       `wo-10` keeps an Internet Archive mirror as `fallback`.
    Rules
      · exactly ONE HTMLAudioElement (no preload element)
      · silent unless the office is open (setOfficeOpen(true)) AND the
@@ -26,274 +33,93 @@
 (function (global) {
   'use strict';
 
-  var WM = 'https://upload.wikimedia.org/wikipedia/commons/';
-  var CM = 'https://commons.wikimedia.org/wiki/File:';
+  var CREDIT_KM = 'Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 4.0';
+  var KM = 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/';
+  var KM_MIRROR = 'https://archive.org/download/modern-jazz-samba-by-kevin-macleod/modern-jazz-samba-by-kevin-macleod.mp3';
+  var GENRES = ['city-pop', 'bossa-nova', 'jazz-lounge', 'jazz-swing'];
 
-  /* order: bright remote pieces alternate with the calmer v7 strings */
+  /* 17 tracks, canonical order (the shuffle in buildOrder() decides the play order) */
   var TRACKS = [
-    { id: 'haydn-lark-1', remote: false, dur: 372,
-      src: 'assets/audio/11-haydn-lark-allegro-moderato.mp3',
-      stream: WM + 'transcoded/c/ca/Haydn_-_String_Quartet%2C_Op._64_No._5_in_D_major_%27The_Lark%27_-_I._Allegro_moderato_%28Musopen_String_Quartet%29.flac/Haydn_-_String_Quartet%2C_Op._64_No._5_in_D_major_%27The_Lark%27_-_I._Allegro_moderato_%28Musopen_String_Quartet%29.flac.mp3',   // origin copy (reference only, not played)
-      title: 'String Quartet Op. 64 No. 5 "The Lark" — I. Allegro moderato', composer: 'Joseph Haydn',
-      performer: 'Musopen String Quartet', license: 'Public domain',
-      source: CM + 'Haydn_-_String_Quartet,_Op._64_No._5_in_D_major_%27The_Lark%27_-_I._Allegro_moderato_(Musopen_String_Quartet).flac' },
-    { id: 'bach-air', remote: false, dur: 176,
-      src: 'assets/audio/02-bach-air-on-the-g-string.mp3',
-      title: 'Air on the G String', composer: 'Johann Sebastian Bach',
-      performer: 'United States Air Force Strings', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Air_-_Air_Force_Strings_-_United_States_Air_Force_Band.mp3' },
-    { id: 'mozart-k330-3', remote: false, dur: 231,
-      src: 'assets/audio/12-mozart-k330-allegretto.mp3',
-      stream: WM + 'b/b5/Mozart%2C_Wolfgang_Amadeus_%E2%80%94_Piano_Sonata_No._10_in_C_major%2C_K._330%2C_3rd_movement_%E2%80%94_Vadim_Chaimovich_%E2%80%94_Musopen_-8825.mp3',   // origin copy (reference only, not played)
-      title: 'Piano Sonata No. 10 in C, K. 330 — III. Allegretto', composer: 'Wolfgang Amadeus Mozart',
-      performer: 'Vadim Chaimovich, piano (Musopen)', license: 'Public domain',
-      source: CM + 'Mozart,_Wolfgang_Amadeus_%E2%80%94_Piano_Sonata_No._10_in_C_major,_K._330,_3rd_movement_%E2%80%94_Vadim_Chaimovich_%E2%80%94_Musopen_-8825.mp3' },
-    { id: 'vivaldi-winter-largo', remote: false, dur: 163,
-      src: 'assets/audio/01-vivaldi-winter-largo.mp3',
-      title: 'Winter, RV 297 — II. Largo', composer: 'Antonio Vivaldi',
-      performer: 'The Modena Chamber Orchestra (Musopen)', license: 'Public Domain Mark',
-      source: CM + 'The_Modena_Chamber_Orchestra_-_Vivaldi%27s_Winter,_RV_297_-_II._Largo.ogg' },
-    { id: 'grieg-holberg-1', remote: false, dur: 161,
-      src: 'assets/audio/13-grieg-holberg-praeludium.mp3',
-      stream: WM + '0/08/Grieg%27s_Suite_for_Strings%2C_Op._40%2C_%22From_Holberg%E2%80%99s_Time%22_-_I._Praeludium_-_Chamber_Orchestra_-_United_States_Marine_Band.mp3',   // origin copy (reference only, not played)
-      title: 'Holberg Suite, Op. 40 — I. Praeludium', composer: 'Edvard Grieg',
-      performer: 'United States Marine Band, Chamber Orchestra', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Grieg%27s_Suite_for_Strings,_Op._40,_%22From_Holberg%E2%80%99s_Time%22_-_I._Praeludium_-_Chamber_Orchestra_-_United_States_Marine_Band.mp3' },
-    { id: 'saint-saens-cygne', remote: false, dur: 155,
-      src: 'assets/audio/03-saint-saens-le-cygne.mp3',
-      title: 'Le Cygne (The Swan)', composer: 'Camille Saint-Saëns',
-      performer: 'Matilda Colliard, cello · Stefano Ligoratti, piano', license: 'CC BY 4.0',
-      source: CM + 'Camille_Saint-Sa%C3%ABns_-_Le_Cygne_(No._13)_-_Matilda_Colliard_and_Stefano_Ligoratti.ogg' },
-    { id: 'chopin-waltz-15', remote: false, dur: 114,
-      src: 'assets/audio/14-chopin-waltz-15.mp3',
-      stream: WM + 'transcoded/4/4a/Chopin_-_Waltz_No._15_in_E_major%2C_B._44_%28Olga_Gurevich%29.flac/Chopin_-_Waltz_No._15_in_E_major%2C_B._44_%28Olga_Gurevich%29.flac.mp3',   // origin copy (reference only, not played)
-      title: 'Waltz No. 15 in E major, B. 44', composer: 'Frédéric Chopin',
-      performer: 'Olga Gurevich, piano (Musopen)', license: 'Public domain',
-      source: CM + 'Chopin_-_Waltz_No._15_in_E_major,_B._44_(Olga_Gurevich).flac' },
-    { id: 'bach-cello-prelude', remote: false, dur: 129,
-      src: 'assets/audio/04-bach-cello-suite-1-prelude.mp3',
-      title: 'Cello Suite No. 1, BWV 1007 — Prelude', composer: 'Johann Sebastian Bach',
-      performer: 'John Michel, cello', license: 'CC BY-SA 3.0',
-      source: CM + 'JOHN_MICHEL_CELLO-J_S_BACH_CELLO_SUITE_1_in_G_Prelude.ogg' },
-    { id: 'grieg-holberg-3', remote: false, dur: 202,
-      src: 'assets/audio/15-grieg-holberg-gavotte.mp3',
-      stream: WM + '4/40/Grieg%27s_Suite_for_Strings%2C_Op._40%2C_%22From_Holberg%E2%80%99s_Time%22_-_III._Gavotte-Musette-Gavotte_-_Chamber_Orchestra_-_United_States_Marine_Band.mp3',   // origin copy (reference only, not played)
-      title: 'Holberg Suite, Op. 40 — III. Gavotte · Musette', composer: 'Edvard Grieg',
-      performer: 'United States Marine Band, Chamber Orchestra', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Grieg%27s_Suite_for_Strings,_Op._40,_%22From_Holberg%E2%80%99s_Time%22_-_III._Gavotte-Musette-Gavotte_-_Chamber_Orchestra_-_United_States_Marine_Band.mp3' },
-    { id: 'massenet-meditation', remote: false, dur: 244,
-      src: 'assets/audio/05-massenet-meditation-thais.mp3',
-      title: 'Méditation from Thaïs', composer: 'Jules Massenet',
-      performer: 'Bomsori Kim, violin · Pallavi Mahidhara, piano', license: 'CC BY 3.0',
-      source: CM + 'Meditation_from_Thais_-_Bomsori_Kim.opus' },
-    { id: 'schubert-d664-1', remote: false, dur: 466,
-      src: 'assets/audio/16-schubert-d664-allegro-moderato.mp3',
-      stream: WM + 'transcoded/8/8d/Schubert_-_Piano_Sonata_No._13_in_A_major%2C_D664_-_I._Allegro_moderato_%28Paul_Pitman%29.flac/Schubert_-_Piano_Sonata_No._13_in_A_major%2C_D664_-_I._Allegro_moderato_%28Paul_Pitman%29.flac.mp3',   // origin copy (reference only, not played)
-      title: 'Piano Sonata No. 13 in A, D 664 — I. Allegro moderato', composer: 'Franz Schubert',
-      performer: 'Paul Pitman, piano (Musopen)', license: 'Public domain',
-      source: CM + 'Schubert_-_Piano_Sonata_No._13_in_A_major,_D664_-_I._Allegro_moderato_(Paul_Pitman).flac' },
-    { id: 'pachelbel-canon', remote: false, dur: 225,
-      src: 'assets/audio/09-pachelbel-canon-in-d.mp3',
-      title: 'Canon in D', composer: 'Johann Pachelbel (arr. Frank Hudson)',
-      performer: 'United States Air Force Band, Strolling Strings', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Canon_(2004)_-_Strolling_Strings_-_United_States_Air_Force_Band.mp3' },
-    { id: 'haydn-lark-3', remote: false, dur: 227,
-      src: 'assets/audio/17-haydn-lark-menuet.mp3',
-      stream: WM + 'transcoded/d/d1/Haydn_-_String_Quartet%2C_Op._64_No._5_in_D_major_%27The_Lark%27_-_III._Menuet._Allegretto_%28Musopen_String_Quartet%29.flac/Haydn_-_String_Quartet%2C_Op._64_No._5_in_D_major_%27The_Lark%27_-_III._Menuet._Allegretto_%28Musopen_String_Quartet%29.flac.mp3',   // origin copy (reference only, not played)
-      title: 'String Quartet Op. 64 No. 5 "The Lark" — III. Menuet. Allegretto', composer: 'Joseph Haydn',
-      performer: 'Musopen String Quartet', license: 'Public domain',
-      source: CM + 'Haydn_-_String_Quartet,_Op._64_No._5_in_D_major_%27The_Lark%27_-_III._Menuet._Allegretto_(Musopen_String_Quartet).flac' },
-    { id: 'grieg-aase', remote: false, dur: 271,
-      src: 'assets/audio/06-grieg-aases-death.mp3',
-      title: 'Peer Gynt Suite No. 1 — The Death of Åse', composer: 'Edvard Grieg',
-      performer: 'Musopen Symphony Orchestra', license: 'Public domain (Musopen)',
-      source: CM + 'Grieg_-_Peer_Gynt_Suite_No._1,_Op._46_-_II._The_Death_of_Aase_(Musopen_Symphony).flac' },
-    { id: 'donizetti-allegro-c', remote: false, dur: 413,
-      src: 'assets/audio/18-donizetti-allegro-in-c.mp3',
-      stream: WM + 'c/cd/Allegro_in_C_Major_-_Air_Force_Strings_-_United_States_Air_Force_Band.mp3',   // origin copy (reference only, not played)
-      title: 'Allegro in C major', composer: 'Gaetano Donizetti',
-      performer: 'United States Air Force Strings', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Allegro_in_C_Major_-_Air_Force_Strings_-_United_States_Air_Force_Band.mp3' },
-    { id: 'haydn-lark-2', remote: false, dur: 290,
-      src: 'assets/audio/10-haydn-lark-adagio-cantabile.mp3',
-      title: 'String Quartet Op. 64 No. 5 "The Lark" — II. Adagio cantabile', composer: 'Joseph Haydn',
-      performer: 'Musopen String Quartet', license: 'Public domain (Musopen)',
-      source: CM + 'Haydn_-_String_Quartet,_Op._64_No._5_in_D_major_%27The_Lark%27_-_II._Adagio._Cantabile_(Musopen_String_Quartet).flac' },
-    { id: 'satie-gymnopedie-1', remote: false, dur: 187,
-      src: 'assets/audio/19-satie-gymnopedie-1-macleod.mp3',
-      stream: WM + '2/2a/Gymnopedie_No._1_%28ISRC_USUAN1100787%29.mp3',   // origin copy (reference only, not played)
-      title: 'Gymnopédie No. 1', composer: 'Erik Satie (arr. Kevin MacLeod)',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Gymnopedie_No._1_(ISRC_USUAN1100787).mp3' },
-    { id: 'suk-meditation', remote: false, dur: 404,
-      src: 'assets/audio/07-suk-meditation-st-wenceslas.mp3',
-      title: 'Meditation on "Saint Wenceslas", Op. 35a', composer: 'Josef Suk',
-      performer: 'Musopen String Quartet', license: 'Public domain (Musopen)',
-      source: CM + 'Suk_-_Meditation_on_the_Old_Czech_Chorale_Saint_Wenceslas,_Op._35a_(Musopen_String_Quartet).flac' },
-    { id: 'grieg-holberg-5', remote: false, dur: 267,
-      src: 'assets/audio/20-grieg-holberg-rigaudon.mp3',
-      stream: WM + '4/4f/Grieg%27s_Suite_for_Strings%2C_Op._40%2C_%22From_Holberg%E2%80%99s_Time%22_-_V._Rigaudon_-_Chamber_Orchestra_-_United_States_Marine_Band.mp3',   // origin copy (reference only, not played)
-      title: 'Holberg Suite, Op. 40 — V. Rigaudon', composer: 'Edvard Grieg',
-      performer: 'United States Marine Band, Chamber Orchestra', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Grieg%27s_Suite_for_Strings,_Op._40,_%22From_Holberg%E2%80%99s_Time%22_-_V._Rigaudon_-_Chamber_Orchestra_-_United_States_Marine_Band.mp3' },
-    { id: 'dvorak-romanza', remote: false, dur: 365,
-      src: 'assets/audio/08-dvorak-romanza-op51.mp3',
-      title: 'String Quartet No. 10, Op. 51 — III. Romanza', composer: 'Antonín Dvořák',
-      performer: 'Musopen String Quartet', license: 'Public domain (Musopen)',
-      source: CM + 'Dvo%C5%99%C3%A1k_-_String_Quartet_No._10_in_E_flat_major,_Op._51_(B92)_-_III._Romanza._Andante_con_moto_(Musopen_String_Quartet).flac' }
-    ,{ id: 'carol-jingle-bells-calm', genre: 'carol', remote: false, dur: 142,
-      src: 'assets/audio/21-carol-jingle-bells-calm.mp3',
-      title: 'Jingle Bells (Calm)', composer: 'James Lord Pierpont (arr. Kevin MacLeod)',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Jingle_Bells_(Calm)_(ISRC_USUAN1100188).mp3' },
-    { id: 'carol-silent-night', genre: 'carol', remote: false, dur: 198,
-      src: 'assets/audio/22-carol-silent-night.mp3',
-      title: 'Silent Night', composer: 'Franz Xaver Gruber',
-      performer: 'Singing Sergeants, United States Air Force Band', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Silent_Night_-_Singing_Sergeants_-_United_States_Air_Force_Band.mp3' },
-    { id: 'carol-of-the-bells', genre: 'carol', remote: false, dur: 165,
-      src: 'assets/audio/23-carol-of-the-bells.mp3',
-      title: 'Carol of the Bells', composer: 'Mykola Leontovych',
-      performer: 'Concert Band, United States Air Force Band of the Rockies', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Carol_of_the_Bells_-_Concert_Band_-_United_States_Air_Force_Band_of_the_Rockies.mp3' },
-    { id: 'carol-coventry-carol', genre: 'carol', remote: false, dur: 49,
-      src: 'assets/audio/24-carol-coventry-carol.mp3',
-      title: 'Coventry Carol', composer: 'Traditional English Carol',
-      performer: 'Concert Band, United States Air Force Band', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Coventry_Carol_-_Concert_Band_-_United_States_Air_Force_Band.mp3' },
-    { id: 'carol-joy-to-the-world', genre: 'carol', remote: false, dur: 268,
-      src: 'assets/audio/25-carol-joy-to-the-world.mp3',
-      title: 'Joy to the World', composer: 'George Frideric Handel / Lowell Mason',
-      performer: 'Diplomats, United States Air Force Band', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Joy_to_the_World_-_Diplomats_-_United_States_Air_Force_Band.mp3' },
-    { id: 'carol-away-in-a-manger', genre: 'carol', remote: false, dur: 340,
-      src: 'assets/audio/26-carol-away-in-a-manger.mp3',
-      title: 'Away in a Manger (Jazz Big Band)', composer: 'James R. Murray',
-      performer: 'Airmen of Note, United States Air Force Band', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Away_in_a_Manger_-_Airmen_of_Note_-_United_States_Air_Force_Band.mp3' },
-    { id: 'carol-jingle-bells-2020', genre: 'carol', remote: false, dur: 133,
-      src: 'assets/audio/27-carol-jingle-bells-2020.mp3',
-      title: 'Jingle Bells (2020)', composer: 'James Lord Pierpont',
-      performer: 'Starlifter & Roots in Blue, United States Air Force Band of Mid-America', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Jingle_Bells_(2020)_-_Starlifter_and_Roots_in_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3' },
-    { id: 'jazz-brunch', genre: 'jazz', remote: false, dur: 323,
-      src: 'assets/audio/28-jazz-brunch.mp3',
-      title: 'Jazz Brunch', composer: 'Kevin MacLeod',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Jazz_Brunch_(ISRC_USUAN1700074).mp3' },
-    { id: 'jazz-airport-lounge', genre: 'jazz', remote: false, dur: 308,
-      src: 'assets/audio/29-jazz-airport-lounge.mp3',
-      title: 'Airport Lounge', composer: 'Kevin MacLeod',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Airport_Lounge_(ISRC_USUAN1100806).mp3' },
-    { id: 'jazz-backbay-lounge', genre: 'jazz', remote: false, dur: 267,
-      src: 'assets/audio/30-jazz-backbay-lounge.mp3',
-      title: 'Backbay Lounge', composer: 'Kevin MacLeod',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Backbay_Lounge_(ISRC_USUAN1700068).mp3' },
-    { id: 'jazz-bossa-antigua', genre: 'jazz', remote: false, dur: 283,
-      src: 'assets/audio/31-jazz-bossa-antigua.mp3',
-      title: 'Bossa Antigua', composer: 'Kevin MacLeod',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Bossa_Antigua_(ISRC_USUAN1700069).mp3' },
-    { id: 'jazz-casa-bossa-nova', genre: 'jazz', remote: false, dur: 242,
-      src: 'assets/audio/32-jazz-casa-bossa-nova.mp3',
-      title: 'Casa Bossa Nova', composer: 'Kevin MacLeod',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Casa_Bossa_Nova_(ISRC_USUAN1600012).mp3' },
-    { id: 'jazz-porch-swing-days', genre: 'jazz', remote: false, dur: 216,
-      src: 'assets/audio/33-jazz-porch-swing-days.mp3',
-      title: 'Porch Swing Days (Slower)', composer: 'Kevin MacLeod',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Porch_Swing_Days_-_slower_(ISRC_USUAN1100715).mp3' },
-    { id: 'jazz-alice-in-wonderland', genre: 'jazz', remote: false, dur: 205,
-      src: 'assets/audio/34-jazz-alice-in-wonderland.mp3',
-      title: 'Alice in Wonderland (Jazz)', composer: 'Sammy Fain',
-      performer: 'Dimensions in Blue, United States Air Force Band of the West', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Alice_in_Wonderland_-_Dimensions_in_Blue_-_United_States_Air_Force_Band_of_the_West.mp3' },
-    { id: 'jazz-kuri', genre: 'jazz', remote: false, dur: 266,
-      src: 'assets/audio/35-jazz-kuri.mp3',
-      title: 'Kuri (Jazz)', composer: 'United States Air Force Band',
-      performer: 'Shades of Blue, United States Air Force Band of Mid-America', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Kuri_-_Shades_of_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3' }
-    ,{ id: 'carol-we-wish-you', genre: 'carol', remote: false, dur: 138,
-      src: 'assets/audio/36-carol-we-wish-you.mp3',
-      title: 'We Wish You a Merry Christmas', composer: 'Traditional English Carol (arr. Kevin MacLeod)',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'We_Wish_you_a_Merry_Christmas_(ISRC_USUAN1100369).mp3' },
-    { id: 'carol-oh-holy-night', genre: 'carol', remote: false, dur: 242,
-      src: 'assets/audio/37-carol-oh-holy-night.mp3',
-      title: 'O Holy Night', composer: 'Adolphe Adam (arr. Kevin MacLeod)',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Oh_Holy_Night_(ISRC_USUAN1100127).mp3' },
-    { id: 'carol-angels-on-high', genre: 'carol', remote: false, dur: 146,
-      src: 'assets/audio/38-carol-angels-on-high.mp3',
-      title: 'Angels We Have Heard on High', composer: 'Traditional French Carol (arr. Kevin MacLeod)',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Angels_We_Have_Heard_on_High_(ISRC_USUAN1100329).mp3' },
-    { id: 'carol-the-first-noel', genre: 'carol', remote: false, dur: 217,
-      src: 'assets/audio/39-carol-the-first-noel.mp3',
-      title: 'The First Noel (2020)', composer: 'Traditional English Carol',
-      performer: 'Starlifter & Roots in Blue, United States Air Force Band of Mid-America', license: 'Public domain (U.S. Government work)',
-      source: CM + 'The_First_Noel_(2020)_-_Starlifter_and_Roots_in_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3' },
-    { id: 'carol-hark-herald-angels', genre: 'carol', remote: false, dur: 115,
-      src: 'assets/audio/40-carol-hark-herald-angels.mp3',
-      title: 'Hark! The Herald Angels Sing', composer: 'Felix Mendelssohn',
-      performer: 'Singing Sergeants, United States Air Force Band', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Hark_the_Herald_Angels_Sing_-_Singing_Sergeants_-_United_States_Air_Force_Band.mp3' },
-    { id: 'carol-o-christmas-tree', genre: 'carol', remote: false, dur: 347,
-      src: 'assets/audio/41-carol-o-christmas-tree.mp3',
-      title: 'O Christmas Tree (Jazz Big Band)', composer: 'Traditional German Carol',
-      performer: 'Airmen of Note, United States Air Force Band', license: 'Public domain (U.S. Government work)',
-      source: CM + 'O_Christmas_Tree_-_Airmen_of_Note_-_United_States_Air_Force_Band.mp3' },
-    { id: 'carol-winter-wonderland', genre: 'carol', remote: false, dur: 364,
-      src: 'assets/audio/42-carol-winter-wonderland.mp3',
-      title: 'Winter Wonderland (Jazz Big Band)', composer: 'Felix Bernard',
-      performer: 'Airmen of Note, United States Air Force Band', license: 'Public domain (U.S. Government work)',
-      source: CM + '05-The_Airmen_of_Note-Christmas_Time_is_Here-Winter_Wonderland.mp3' },
-    { id: 'carol-frosty-the-snowman', genre: 'carol', remote: false, dur: 367,
-      src: 'assets/audio/43-carol-frosty-the-snowman.mp3',
-      title: 'Frosty the Snowman (Jazz Big Band)', composer: 'Walter Rollins / Steve Nelson',
-      performer: 'Airmen of Note, United States Air Force Band', license: 'Public domain (U.S. Government work)',
-      source: CM + '11-The_Airmen_of_Note-Christmas_Time_is_Here-Frosty_the_Snowman.mp3' },
-    { id: 'jazz-modern-samba', genre: 'jazz', remote: false, dur: 249,
-      src: 'assets/audio/44-jazz-modern-samba.mp3',
-      title: 'Modern Jazz Samba', composer: 'Kevin MacLeod',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Modern_Jazz_Samba_(ISRC_USUAN1100153).mp3' },
-    { id: 'jazz-hot-swing', genre: 'jazz', remote: false, dur: 50,
-      src: 'assets/audio/45-jazz-hot-swing.mp3',
-      title: 'Hot Swing', composer: 'Kevin MacLeod',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Hot_Swing_(ISRC_USUAN1100202).mp3' },
-    { id: 'jazz-poppers-prosecco', genre: 'jazz', remote: false, dur: 194,
-      src: 'assets/audio/46-jazz-poppers-prosecco.mp3',
-      title: 'Poppers and Prosecco', composer: 'Kevin MacLeod',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Poppers_and_Prosecco_(ISRC_USUAN1700014).mp3' },
-    { id: 'jazz-porch-swing-faster', genre: 'jazz', remote: false, dur: 185,
-      src: 'assets/audio/47-jazz-porch-swing-faster.mp3',
-      title: 'Porch Swing Days (Faster)', composer: 'Kevin MacLeod',
-      performer: 'Kevin MacLeod (incompetech.com)', license: 'CC BY 3.0',
-      source: CM + 'Porch_Swing_Days_-_faster_(ISRC_USUAN1100716).mp3' },
-    { id: 'jazz-like-seamus', genre: 'jazz', remote: false, dur: 381,
-      src: 'assets/audio/48-jazz-like-seamus.mp3',
-      title: 'Like Seamus (Jazz)', composer: 'United States Air Force Band',
-      performer: 'Shades of Blue, United States Air Force Band of Mid-America', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Like_Seamus_-_Shades_of_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3' },
-    { id: 'jazz-shrinking-violet', genre: 'jazz', remote: false, dur: 289,
-      src: 'assets/audio/49-jazz-shrinking-violet.mp3',
-      title: 'Shrinking Violet (Jazz)', composer: 'United States Air Force Band',
-      performer: 'Shades of Blue, United States Air Force Band of Mid-America', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Shrinking_Violet_-_Shades_of_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3' },
-    { id: 'jazz-come-may', genre: 'jazz', remote: false, dur: 383,
-      src: 'assets/audio/50-jazz-come-may.mp3',
-      title: 'Come May (Jazz)', composer: 'United States Air Force Band',
-      performer: 'Dimensions in Blue, United States Air Force Band of the West', license: 'Public domain (U.S. Government work)',
-      source: CM + 'Come_May_-_Dimensions_in_Blue_-_United_States_Air_Force_Band_of_the_West.mp3' }
+    /* ---- local: self-produced (bossa nova / jazz / city pop, instrumental) ---- */
+    { id: 'wo-01', remote: false, genre: 'city-pop', dur: 139.7,
+      src: 'assets/audio/01_citypop_night_drive.mp3',
+      title: '밤의 드라이브 (Night Drive)', artist: 'Pochüa Winter-office',
+      license: '자체 생성 트랙 — 외부 출처 표기 불필요' },
+    { id: 'wo-02', remote: false, genre: 'city-pop', dur: 150.4,
+      src: 'assets/audio/02_citypop_harbor_lights.mp3',
+      title: '항구의 불빛 (Harbor Lights)', artist: 'Pochüa Winter-office',
+      license: '자체 생성 트랙 — 외부 출처 표기 불필요' },
+    { id: 'wo-03', remote: false, genre: 'city-pop', dur: 132.6,
+      src: 'assets/audio/03_citypop_sunny_window.mp3',
+      title: '햇살 드는 창가 (Sunny Window)', artist: 'Pochüa Winter-office',
+      license: '자체 생성 트랙 — 외부 출처 표기 불필요' },
+    { id: 'wo-04', remote: false, genre: 'bossa-nova', dur: 150.0,
+      src: 'assets/audio/04_bossa_cafe_waterfront.mp3',
+      title: '물가의 카페 (Café by the Water)', artist: 'Pochüa Winter-office',
+      license: '자체 생성 트랙 — 외부 출처 표기 불필요' },
+    { id: 'wo-05', remote: false, genre: 'bossa-nova', dur: 139.1,
+      src: 'assets/audio/05_bossa_vibraphone_haze.mp3',
+      title: '비브라폰 안개 (Vibraphone Haze)', artist: 'Pochüa Winter-office',
+      license: '자체 생성 트랙 — 외부 출처 표기 불필요' },
+    { id: 'wo-06', remote: false, genre: 'bossa-nova', dur: 149.3,
+      src: 'assets/audio/06_bossa_sunset_strings.mp3',
+      title: '노을의 스트링 (Sunset Strings)', artist: 'Pochüa Winter-office',
+      license: '자체 생성 트랙 — 외부 출처 표기 불필요' },
+    { id: 'wo-07', remote: false, genre: 'jazz-lounge', dur: 150.4,
+      src: 'assets/audio/07_jazz_lounge_rhodes.mp3',
+      title: '로즈 라운지 (Rhodes Lounge)', artist: 'Pochüa Winter-office',
+      license: '자체 생성 트랙 — 외부 출처 표기 불필요' },
+    { id: 'wo-08', remote: false, genre: 'jazz-swing', dur: 135.6,
+      src: 'assets/audio/08_swing_brunch_clarinet.mp3',
+      title: '브런치 스윙 (Brunch Swing)', artist: 'Pochüa Winter-office',
+      license: '자체 생성 트랙 — 외부 출처 표기 불필요' },
+    { id: 'wo-09', remote: false, genre: 'jazz-lounge', dur: 157.9,
+      src: 'assets/audio/09_jazz_evening_chill.mp3',
+      title: '저녁의 재즈 (Evening Jazz)', artist: 'Pochüa Winter-office',
+      license: '자체 생성 트랙 — 외부 출처 표기 불필요' },
+    /* ---- remote: Kevin MacLeod (incompetech.com), CC BY 4.0 ----
+       verified 2026-12-15: HTTP 200, ID3 (artist=Kevin MacLeod), <audio>
+       metadata loads in Chromium. Hot Swing is a short 50 s piece. */
+    { id: 'wo-10', remote: true, genre: 'jazz-lounge', dur: 248.5,
+      src: KM + 'Modern%20Jazz%20Samba.mp3',
+      fallback: KM_MIRROR,                                   // Internet Archive mirror (302 -> audio/mpeg, CORS *)
+      title: 'Modern Jazz Samba', artist: 'Kevin MacLeod',
+      license: 'CC BY 4.0', credit: CREDIT_KM },
+    { id: 'wo-11', remote: true, genre: 'jazz-lounge', dur: 266.6,
+      src: KM + 'Backbay%20Lounge.mp3',
+      title: 'Backbay Lounge', artist: 'Kevin MacLeod',
+      license: 'CC BY 4.0', credit: CREDIT_KM },
+    { id: 'wo-12', remote: true, genre: 'jazz-swing', dur: 323.1,
+      src: KM + 'Jazz%20Brunch.mp3',
+      title: 'Jazz Brunch', artist: 'Kevin MacLeod',
+      license: 'CC BY 4.0', credit: CREDIT_KM },
+    { id: 'wo-13', remote: true, genre: 'bossa-nova', dur: 283.4,
+      src: KM + 'Bossa%20Antigua.mp3',
+      title: 'Bossa Antigua', artist: 'Kevin MacLeod',
+      license: 'CC BY 4.0', credit: CREDIT_KM },
+    { id: 'wo-14', remote: true, genre: 'bossa-nova', dur: 242.1,
+      src: KM + 'Casa%20Bossa%20Nova.mp3',
+      title: 'Casa Bossa Nova', artist: 'Kevin MacLeod',
+      license: 'CC BY 4.0', credit: CREDIT_KM },
+    { id: 'wo-15', remote: true, genre: 'jazz-swing', dur: 50.1,
+      src: KM + 'Hot%20Swing.mp3',
+      title: 'Hot Swing', artist: 'Kevin MacLeod',
+      license: 'CC BY 4.0', credit: CREDIT_KM },
+    { id: 'wo-16', remote: true, genre: 'jazz-lounge', dur: 307.7,
+      src: KM + 'Airport%20Lounge.mp3',
+      title: 'Airport Lounge', artist: 'Kevin MacLeod',
+      license: 'CC BY 4.0', credit: CREDIT_KM },
+    { id: 'wo-17', remote: true, genre: 'bossa-nova', dur: 250.2,
+      src: KM + 'Samba%20Isobel.mp3',
+      title: 'Samba Isobel', artist: 'Kevin MacLeod',
+      license: 'CC BY 4.0', credit: CREDIT_KM }
   ];
 
-  /* Interleave classic, jazz, and Christmas carols evenly in shuffled order */
+  /* Shuffle policy (asset package music_playlist.json):
+       · every track once per cycle, then a fresh shuffle (no repeat inside a cycle)
+       · at most two tracks of the same genre in a row (three is rejected)
+       · a new cycle does not start with the genre pair the old one ended on
+     Rejection sampling is enough here: the largest genre is 6 of 17. */
   function shuffleList(arr) {
     var a = arr.slice(), i, j, tmp;
     for (i = a.length - 1; i > 0; i--) {
@@ -302,24 +128,77 @@
     }
     return a;
   }
-  function buildMixedOrder(list) {
-    var classic = [], jazz = [], carol = [], i, out = [];
-    for (i = 0; i < list.length; i++) {
-      if (list[i].genre === 'jazz') jazz.push(list[i]);
-      else if (list[i].genre === 'carol') carol.push(list[i]);
-      else classic.push(list[i]);
+  function genreRunOk(list) {
+    var i, run = 1;
+    for (i = 1; i < list.length; i++) {
+      if (list[i].genre === list[i - 1].genre) run++;
+      else run = 1;
+      if (run >= 3) return false;
     }
-    classic = shuffleList(classic);
-    jazz = shuffleList(jazz);
-    carol = shuffleList(carol);
-    while (classic.length || jazz.length || carol.length) {
-      if (classic.length) out.push(classic.shift());
-      if (jazz.length) out.push(jazz.shift());
-      if (carol.length) out.push(carol.shift());
-    }
+    return true;
+  }
+  function tailGenres(order, n) {
+    // genres of the last n entries of a played order (array of TRACKS indices)
+    var out = [], i = order.length - 1;
+    while (i >= 0 && out.length < n) { out.unshift(TRACKS[order[i]].genre); i--; }
     return out;
   }
-  TRACKS = buildMixedOrder(TRACKS);
+  function headFits(list, tail) {
+    // the new cycle must not continue a same-genre run into its head
+    if (!tail.length) return true;
+    var head = [list[0].genre];
+    if (list.length > 1) head.push(list[1].genre);
+    var merged = tail.concat(head), i, run = 1;
+    for (i = 1; i < merged.length; i++) {
+      if (merged[i] === merged[i - 1]) run++;
+      else run = 1;
+      if (run >= 3) return false;
+    }
+    return true;
+  }
+  /* returns an array of TRACKS indices: all 17 once, genre runs <= 2 */
+  function buildOrder(tail) {
+    var all = [], i, tries, list;
+    for (i = 0; i < TRACKS.length; i++) all.push(i);
+    for (tries = 0; tries < 200; tries++) {
+      list = shuffleList(all);
+      var byGenre = [];                                     // quick genre view for the checks
+      for (i = 0; i < list.length; i++) byGenre.push(TRACKS[list[i]]);
+      if (genreRunOk(byGenre) && headFits(byGenre, tail || [])) return list;
+    }
+    // deterministic fallback: round-robin over genres, then shuffle inside each round
+    var buckets = {}, names = [], k;
+    for (i = 0; i < TRACKS.length; i++) {
+      k = TRACKS[i].genre;
+      if (!buckets[k]) { buckets[k] = []; names.push(k); }
+      buckets[k].push(i);
+    }
+    for (i = 0; i < names.length; i++) buckets[names[i]] = shuffleList(buckets[names[i]]);
+    var out = [];
+    var guard = 0;
+    while (out.length < TRACKS.length && guard++ < 500) {
+      for (i = 0; i < names.length; i++) {
+        var b = buckets[names[i]];
+        if (!b.length) continue;
+        var last = out.length ? TRACKS[out[out.length - 1]].genre : null;
+        var last2 = out.length > 1 ? TRACKS[out[out.length - 2]].genre : null;
+        if (b[0] !== undefined && TRACKS[b[0]].genre === last && last === last2) continue;   // would make three
+        out.push(b.shift());
+      }
+      for (i = 0; i < names.length; i++) if (buckets[names[i]].length) break;
+    }
+    for (i = 0; i < all.length; i++) if (out.indexOf(all[i]) < 0) out.push(all[i]);         // safety net
+    return out;
+  }
+  var ORDER = buildOrder([]);       // indices into TRACKS, current cycle
+  var CURSOR = 0;                   // position inside ORDER
+  var CREDITS = [{ title: '자체 생성 트랙 9곡 (시티팝 · 보사노바 · 재즈, 가사 없음)', artist: 'Pochüa Winter-office', license: '외부 출처 표기 불필요' }];
+  (function () {
+    for (var i = 0; i < TRACKS.length; i++) {
+      if (!TRACKS[i].remote) continue;
+      CREDITS.push({ title: TRACKS[i].title, artist: TRACKS[i].artist, license: TRACKS[i].license, url: TRACKS[i].src });
+    }
+  })();
 
   var VOLUME = 0.55;          // target gain (desktop; iOS ignores volume)
   var FADE_IN = 1.8, FADE_OUT = 2.4, TICK = 60;
@@ -337,12 +216,13 @@
     enabled: readPref(),       // listener wants music (restored, still needs a gesture)
     unlocked: false,
     status: 'closed',
-    index: 0,
+    index: ORDER[0],
+    fallback: false,           // the current track is playing from its mirror URL
     error: null,
     failures: 0                // consecutive failures (reset on a good start)
   };
   var gen = 0;                 // bumped by every load / stop; stale promises are ignored
-  var retried = -1;            // index already retried once
+  var retried = -1;            // track index already retried once
   var rampTimer = null, watchTimer = null, retryTimer = null;
   var lastPos = 0, lastProgressAt = 0, unavailable = false;
 
@@ -364,9 +244,11 @@
       status: S.status,          // closed|off|locked|loading|playing|retrying|unavailable
       playing: playing,
       index: S.index,
+      cycle: { position: CURSOR, length: ORDER.length },   // 17 tracks per cycle
       total: TRACKS.length,
-      track: { id: t.id, title: t.title, composer: t.composer, performer: t.performer,
-               license: t.license, source: t.source, remote: t.remote, durationHint: t.dur },
+      track: { id: t.id, title: t.title, artist: t.artist, composer: t.artist, performer: t.artist,
+               genre: t.genre, license: t.license, source: t.remote ? t.src : null, remote: t.remote,
+               mirror: S.fallback, durationHint: t.dur },
       position: el.currentTime || 0,
       duration: isFinite(el.duration) ? el.duration : t.dur,
       failures: S.failures,
@@ -414,11 +296,13 @@
   }
 
   /* ---------------- playback ---------------- */
+  function srcOf(t) { return (S.fallback && t.fallback) ? t.fallback : t.src; }
+  function idOf(t) { return t.id + (S.fallback && t.fallback ? '|mirror' : ''); }
   function setSrc(i) {
     var t = TRACKS[i];
-    if (el.getAttribute('data-id') !== t.id) {
-      el.setAttribute('data-id', t.id);
-      el.src = t.src;
+    if (el.getAttribute('data-id') !== idOf(t)) {
+      el.setAttribute('data-id', idOf(t));
+      el.src = srcOf(t);
       el.preload = 'auto';
       try { el.load(); } catch (e) {}
       lastPos = 0;
@@ -455,8 +339,15 @@
     });
   }
 
+  /* next track of the cycle; a finished cycle is reshuffled (no repeats) */
   function advance() {
-    S.index = (S.index + 1) % TRACKS.length;
+    CURSOR++;
+    if (CURSOR >= ORDER.length) {
+      CURSOR = 0;
+      ORDER = buildOrder(tailGenres(ORDER, 2));   // fresh shuffle, no same genre run of 3 across the seam
+    }
+    S.index = ORDER[CURSOR];
+    S.fallback = false;
     retried = -1;
   }
 
@@ -470,7 +361,10 @@
     if (S.failures >= TRACKS.length + 1) {          // every track failed in a row: give up
       unavailable = true; setStatus('unavailable'); return;
     }
-    if (retried !== S.index) retried = S.index;      // same track once more
+    if (t.fallback && !S.fallback) {                 // remote track: try its mirror once
+      S.fallback = true;
+      S.error.message += ' (mirror: ' + t.fallback + ')';
+    } else if (retried !== S.index) retried = S.index; // same track once more
     else advance();                                  // then skip it
     setStatus('retrying');
     var my = gen;
@@ -546,7 +440,7 @@
     var ms = global.navigator && global.navigator.mediaSession;
     if (!ms || typeof global.MediaMetadata !== 'function') return;
     var t = TRACKS[S.index];
-    try { ms.metadata = new global.MediaMetadata({ title: t.title, artist: t.performer, album: t.composer }); } catch (e) {}
+    try { ms.metadata = new global.MediaMetadata({ title: t.title, artist: t.artist, album: 'Pochüa Winter-office' }); } catch (e) {}
   }
 
   /* ---------------- public API ---------------- */
@@ -603,10 +497,18 @@
     toggleFromGesture: toggleFromGesture,
     nextFromGesture: nextFromGesture,
     getState: getState,
+    creditText: CREDIT_KM,          // shown as-is in the ⓘ panel (CC BY 4.0 requirement)
+    credits: CREDITS,
+    genres: GENRES,
     tracks: TRACKS.map(function (t, i) {
-      return { index: i, id: t.id, title: t.title, composer: t.composer, performer: t.performer,
-               license: t.license, source: t.source, remote: t.remote, src: t.src, stream: t.stream || null, durationHint: t.dur };
-    })
+      return { index: i, id: t.id, title: t.title, artist: t.artist, composer: t.artist, performer: t.artist,
+               genre: t.genre, license: t.license, source: t.src, remote: t.remote, src: t.src,
+               fallback: t.fallback || null, durationHint: t.dur };
+    }),
+    /* read-only view of the shuffle: what the current cycle plays and where we are */
+    order: function () {
+      return { cursor: CURSOR, ids: ORDER.map(function (i) { return TRACKS[i].id; }) };
+    }
   };
   S.status = deriveIdle();
   emit(true);

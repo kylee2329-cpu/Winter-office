@@ -1,37 +1,40 @@
-/* Pochua lake greenhouse office frame: service worker.
+/* Pochua Winter Office frame: service worker.
    Same path/scope as the previous Winter Studio worker (./sw.js, scope ./),
    so already-installed frames upgrade in place. The new VERSION removes every
-   old cache, including winter-studio-v1..v7 and pochua-greenhouse-v1..v12.
-   v13: 17:30 Seoul close and softly dimmed, blurred sleep scene.
-   Retains v12: iPad mini 2 / iOS 12 fixes (forced whole-picture view on 4:3, touch
-   taps, old-WebKit CSS). css/js are revisioned in index.html (?v=13), so a
-   frame that relaunches after the deploy can never mix a fresh index.html
-   with a stale script from the HTTP cache.
+   old cache, including winter-studio-v1..v7 and pochua-greenhouse-v1..v14.
+   v15: the winter-office renewal — ten 4:3 pieces (four cartoons, four line
+   drawings, two motion clips) with a 1.2 s crossfade, a 4:3 stage, and the
+   17-track bossa/jazz/city-pop playlist with its CC BY 4.0 credit line.
+   Retains v12/v13: iPad mini 2 / iOS 12 fixes (whole-picture view, touch taps,
+   old-WebKit CSS) and the 17:30 Seoul close with the dimmed sleep curtain.
+   css/js are revisioned in index.html (?v=15), so a frame that relaunches
+   after the deploy can never mix a fresh index.html with a stale script from
+   the HTTP cache.
    - navigation (index.html): network first, cached copy offline
    - js/* and css/*: network first, cached fallback offline (also matches the
      unrevisioned URLs an old v11 index.html asks for)
    - other app-shell files: cache first (versioned cache)
-   - audio/video and Range requests: never intercepted
-   - cross-origin (api.met.no weather, api.bigdatacloud.net region name):
-     never intercepted or cached here; weather.js keeps its own per-place
-     localStorage cache and honours MET's Expires header.
+   - audio/video and Range requests: never intercepted (MP3 21 MB, MP4 4:3 cuts)
+   - cross-origin (api.met.no weather, api.bigdatacloud.net region name,
+     incompetech music): never intercepted or cached here; weather.js keeps its
+     own per-place localStorage cache and honours MET's Expires header.
    Old Safari (iOS 12): no navigation preload, and a redirected response is
    never cached as index.html (Safari refuses redirected navigation replies).
 */
-const VERSION = 'pochua-greenhouse-v14';
-const REV = '14';
+const VERSION = 'pochua-greenhouse-v15';
+const REV = '15';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/style.css?v=' + REV,
   './effects.js?v=' + REV,
+  './js/gallery.js?v=' + REV,
   './js/audio.js?v=' + REV,
   './js/weather.js?v=' + REV,
   './js/app.js?v=' + REV,
-  './assets/greenhouse.webp',
-  './assets/greenhouse-1280.webp',
-  './assets/greenhouse.jpg',
+  './assets/images/wo/cartoon_01.jpg',
+  './assets/images/wo/lineart_01.jpg',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/icon-maskable-512.png',
@@ -47,10 +50,10 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// builds up to v11 have no update prompt: a frame still showing one of them
-// is reloaded once onto v13 where the browser allows it (WindowClient.navigate;
-// iOS 12 lacks it, so there the next app relaunch picks v13 up)
-const NO_UPDATE_UI = /^(winter-studio-v\d+|pochua-greenhouse-v([1-9]|1[01]))$/;
+// builds up to v14 have no update prompt: a frame still showing one of them
+// is reloaded once onto v15 where the browser allows it (WindowClient.navigate;
+// iOS 12 lacks it, so there the next app relaunch picks v15 up)
+const NO_UPDATE_UI = /^(winter-studio-v\d+|pochua-greenhouse-v([1-9]|1[0-1]))$/;
 self.addEventListener('activate', (event) => {
   let fromOld = false;
   const done = caches.keys()

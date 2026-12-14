@@ -1,14 +1,17 @@
-// v13 iPad mini 2 (iOS 12, Safari 12) QA, no dependencies:
+// v15 iPad mini 2 (iOS 12, Safari 12) QA, no dependencies:
 //   node tests/ipad_compat.test.mjs
-// 1) layout math (computeLayout from js/app.js): 4:3 + Safari toolbar heights
-//    always show the whole picture; clock/weather and the 3 shelf products
-//    stay inside the visible screen, even with a saved v11 'cover'.
+// 1) layout math (computeLayout from js/app.js): the frame is a 4:3 picture
+//    frame — every screen shows the whole piece, the clock/weather box stays
+//    inside the picture and never leaves the viewport, and the electric
+//    livery (blurred #bg margins) only ever appears outside the picture.
 // 2) tap policy (decideTap): one tap shows, next tap hides, synthetic click
 //    after a touch is ignored, sleep stays asleep.
-// 3) static old-WebKit checks: css has no inset/min()/max()/clamp()/dvh/flex gap;
-//    js has no syntax newer than Safari 12 and no pointer-only events.
-// 4) release consistency: build v13 in index/app/sw, revisioned css/js.
-// 5) service worker v13 in a fake worker scope (old caches dropped, routing).
+// 3) static old-WebKit checks: css has no inset/min()/max()/clamp()/dvh/flex
+//    gap/aspect-ratio; js has no syntax newer than Safari 12 and no
+//    pointer-only events.
+// 4) release consistency: build v15 in index/app/sw, revisioned css/js
+//    (effects.js + gallery.js + audio.js + weather.js + app.js).
+// 5) service worker v15 in a fake worker scope (old caches dropped, routing).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -23,16 +26,16 @@ const ok = (cond, name) => { if (cond) pass++; else { fail++; console.log('  FAI
 // ---------- extract pure functions from app.js ----------
 const app = read('js/app.js');
 const grab = (re) => { const m = app.match(re); if (!m) throw new Error('extract failed ' + re); return m[0]; };
-const { computeLayout, decideTap, SAFE_ASPECT, GHOST_MS } = new Function([
-  grab(/const SAFE_ASPECT[^\n]*\n/), grab(/const GHOST_MS[^\n]*\n/),
+const { computeLayout, decideTap, GHOST_MS } = new Function([
+  grab(/const GHOST_MS[^\n]*\n/),
   grab(/function computeLayout\(w, h, pref\) \{[\s\S]*?\n  \}\n/),
   grab(/function decideTap\(s\) \{[\s\S]*?\n  \}\n/),
-  'return { computeLayout, decideTap, SAFE_ASPECT, GHOST_MS };'
+  'return { computeLayout, decideTap, GHOST_MS };'
 ].join(''))();
 
-// design-space boxes on the 1920x1080 picture
-const PRODUCTS = { x0: 1420, y0: 390, x1: 1760, y1: 610 };   // MURIKAL, 01, SEPTI on the right shelf
-const CLOCK_RIGHT_DESIGN = 1815;                              // concept text right edge
+// design-space boxes on the 1920x1440 (4:3) picture
+const ART = { x0: 0, y0: 0, x1: 1920, y1: 1440 };            // the whole piece must be visible
+const CLOCK_DESIGN = { right: 1815, top: 104 };                // clock anchored top-right
 
 // screen rect of a design box
 const toScreen = (L, b) => ({ x0: L.offX + b.x0 * L.u, y0: L.offY + b.y0 * L.u, x1: L.offX + b.x1 * L.u, y1: L.offY + b.y1 * L.u });
@@ -55,45 +58,51 @@ const SCREENS = [
   ['iPad Pro 11 landscape', 1194, 834],
   ['3:2 laptop', 1440, 960],
   ['16:10 tablet/laptop', 1280, 800],
-  ['16:10 with Safari bars', 1920, 1130]
+  ['16:10 with Safari bars', 1920, 1130],
+  ['16:9 frame screen', 1920, 1080],
+  ['21:9 ultrawide', 2560, 1080],
+  ['portrait iPad', 768, 1024]
 ];
 for (const [name, w, h] of SCREENS) {
   for (const pref of ['cover', 'contain', null]) {
     const L = computeLayout(w, h, pref);
     const tag = `${name} ${w}x${h} pref=${pref}`;
-    ok(L.forced === true && L.mode === 'contain', `${tag}: forced contain`);
-    ok(Math.abs(L.sw - w) < 0.01 && L.sh <= h + 0.01, `${tag}: whole picture fits (sw=${L.sw.toFixed(1)} sh=${L.sh.toFixed(1)})`);
-    ok(L.offX >= -0.01 && L.offY >= -0.01, `${tag}: no crop`);
-    ok(inside(L, toScreen(L, PRODUCTS)), `${tag}: 3 products visible`);
-    ok(inside(L, clockBox(L)), `${tag}: clock/weather box visible`);
-    const pr = toScreen(L, PRODUCTS), cb = clockBox(L);
-    ok(cb.y1 <= pr.y0 + 1 || cb.x1 <= pr.x0, `${tag}: clock does not cover products`);
+    ok(L.forced === true && L.mode === 'contain', `${tag}: always whole picture`);
+    ok(L.sw <= w + 0.01 && L.sh <= h + 0.01, `${tag}: stage fits the screen (sw=${L.sw.toFixed(1)} sh=${L.sh.toFixed(1)})`);
+    ok(Math.abs(L.sw / L.sh - 4 / 3) < 0.001, `${tag}: stage is 4:3`);
+    ok(Math.abs(L.sw - w) < 0.01 || Math.abs(L.sh - h) < 0.01, `${tag}: touches the screen edge`);
+    ok(L.offX >= -0.01 && L.offY >= -0.01, `${tag}: no negative margin`);
+    ok(inside(L, toScreen(L, ART)), `${tag}: the whole piece is on screen`);
+    ok(inside(L, clockBox(L)), `${tag}: clock/weather box inside the picture`);
+    ok(clockBox(L).x1 <= L.offX + L.sw + 0.5 && clockBox(L).y1 <= L.offY + L.sh + 0.5, `${tag}: clock stays inside the art`);
   }
 }
-{ // the iPad mini 2 numbers, spelled out
+{ // the numbers spelled out
   const L = computeLayout(1024, 768, 'cover');
-  ok(L.sw === 1024 && L.sh === 576 && L.offY === 96, '1024x768: stage 1024x576 with 96px bands');
+  ok(L.sw === 1024 && L.sh === 768 && L.offX === 0 && L.offY === 0, '1024x768 (iPad mini 2): the piece fills the screen 1024x768');
   ok(Math.abs(L.clockFs - 176 * 1024 / 1920) < 0.01 && L.clockFs >= 44, '1024x768: clock 94px');
   ok(L.wxFs >= 17 && L.subFs >= 12, '1024x768: weather text minimum sizes');
   const T = computeLayout(1024, 672, 'cover');
-  ok(T.sw === 1024 && T.sh === 576 && T.offY === 48, '1024x672 (Safari bars): same stage, smaller bands');
+  ok(T.sw === 896 && T.sh === 672 && Math.abs(T.offX - 64) < 0.01, '1024x672 (Safari bars): 896x672 picture, 64px side margins');
+  const W = computeLayout(1920, 1080, 'cover');
+  ok(W.sw === 1440 && W.sh === 1080 && W.offX === 240, '1920x1080: 1440x1080 picture, 240px side margins');
+  const P = computeLayout(768, 1024, null);
+  ok(P.sw === 768 && P.sh === 576 && P.offY === 224, 'portrait 768x1024: 768x576 picture, 224px top/bottom margins');
+  ok(computeLayout(1024, 768, 'cover').forced === true, 'a saved v11 cover preference no longer crops the art');
 }
-{ // 16:9 and wider keep the saved choice; v11 cover still crops nothing that matters
-  const C = computeLayout(1920, 1080, 'cover');
-  ok(!C.forced && C.mode === 'cover' && C.sw === 1920, '16:9 cover respected');
-  const K = computeLayout(1920, 1080, 'contain');
-  ok(!K.forced && K.mode === 'contain', '16:9 contain respected');
-  const D = computeLayout(1920, 1040, 'cover');                      // 16:9 minus a browser bar
-  ok(!D.forced && D.mode === 'cover', '16:9 with a short browser bar keeps cover');
-  ok(inside(D, toScreen(D, PRODUCTS)), '16:9 short cover: products still visible');
-  const W = computeLayout(2560, 1080, 'cover');                       // 21:9 crops top/bottom
-  ok(W.mode === 'cover' && inside(W, clockBox(W)), '21:9 cover: clock pulled inside the visible area');
-  ok(SAFE_ASPECT === 1.7, 'threshold 1.7 (16:10 and narrower forced)');
-  ok(computeLayout(1699, 1000, 'cover').forced && !computeLayout(1700, 1000, 'cover').forced, 'boundary exactly at 1.7');
+{ // the saved v11 fit choice is kept for reference but never crops the art
+  for (const pref of ['cover', 'contain', null, 'bogus']) {
+    const C = computeLayout(1920, 1080, pref);
+    ok(C.forced === true && C.mode === 'contain' && C.sw === 1440, 'pref ' + pref + ' cannot crop the art');
+    ok(C.pref === (pref || null), 'pref ' + pref + ' is only recorded');
+  }
+  const W = computeLayout(2560, 1080, 'cover');                       // 21:9: margins are blurred #bg
+  ok(W.sw === 1440 && W.sh === 1080 && Math.abs(W.offX - 560) < 0.01, '21:9: 1440x1080 picture, 560px side margins');
+  ok(inside(W, clockBox(W)), 'widest screen: clock inside the picture');
 }
-{ // portrait (forced contain too; clock sizes for the portrait CSS)
+{ // portrait (clock sizes for the portrait CSS)
   const P = computeLayout(768, 1024, 'cover');
-  ok(P.forced && P.mode === 'contain' && P.sw === 768, 'portrait 768x1024 forced contain');
+  ok(P.forced && P.mode === 'contain' && P.sw === 768, 'portrait 768x1024 whole picture');
   ok(P.pClockFs === Math.min(0.24 * 768, 0.16 * 1024) && P.pWxFs >= 15 && P.pWxFs <= 30 && P.pSubFs >= 11 && P.pSubFs <= 18, 'portrait clamp() replacements');
 }
 
@@ -161,7 +170,7 @@ function stripJs(src) {
   // drop comments and string/regex-free noise well enough for token scans
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/[^\n]*/g, '$1');
 }
-const files = ['js/app.js', 'js/weather.js', 'js/audio.js', 'effects.js', 'sw.js'];
+const files = ['js/app.js', 'js/gallery.js', 'js/weather.js', 'js/audio.js', 'effects.js', 'sw.js'];
 const FORBIDDEN = [
   [/\?\.(?=[A-Za-z_$[(])/, 'optional chaining ?.'],
   [/\?\?/, 'nullish ??'],
@@ -193,16 +202,23 @@ const html = read('index.html');
 const sw = read('sw.js');
 const BUILD = (app.match(/const BUILD = '(v\d+)'/) || [])[1];
 const REV = (sw.match(/const REV = '(\d+)'/) || [])[1];
-ok(BUILD === 'v13', 'app.js BUILD v13');
-ok(/const VERSION = 'pochua-greenhouse-v13'/.test(sw) && REV === '13', 'sw.js VERSION/REV v13');
+ok(BUILD === 'v15', 'app.js BUILD v15');
+ok(/const VERSION = 'pochua-greenhouse-v15'/.test(sw) && REV === '15', 'sw.js VERSION/REV v15');
 ok(new RegExp(`<meta name="pochua-build" content="${BUILD}">`).test(html), 'index.html build meta matches app.js');
 const refs = [...html.matchAll(/(?:src|href)="((?:js\/|css\/|effects\.js)[^"]*)"/g)].map((m) => m[1]);
-ok(refs.length === 5 && refs.every((r) => r.endsWith('?v=' + REV)), 'index.html css/js revisioned ?v=' + REV + ' (' + refs.join(' ') + ')');
+ok(refs.length === 6 && refs.every((r) => r.endsWith('?v=' + REV)), 'index.html css/js revisioned ?v=' + REV + ' (' + refs.join(' ') + ')');
+ok(refs.some((r) => /js\/gallery\.js/.test(r)), 'index.html loads the art slideshow (js/gallery.js)');
 for (const r of refs) ok(sw.includes("'./" + r.replace('?v=' + REV, "?v=' + REV")), 'sw precaches ' + r);
 ok(/id="notice"/.test(html), 'index.html has the notice slot');
+{ // the art, the credits and the schedule are wired in
+  ok(/id="gallery"/.test(html) && /assets\/images\/wo\/cartoon_01\.jpg/.test(html), 'index.html has the slideshow stage + first piece');
+  ok(/id="musicCreditLine"/.test(html) && /id="musicCredits"/.test(html), 'index.html has the ⓘ music credit line slot');
+  ok(/Kevin MacLeod \(incompetech\.com\) — Licensed under Creative Commons: By Attribution 4\.0/.test(read('js/audio.js')), 'audio.js carries the CC BY 4.0 credit sentence word for word');
+}
 { // v11 behaviour kept: weather/location + schedule + music untouched
   ok(/const OPEN_FROM = \(9 \* 60 \+ 30\) \* 60000;/.test(app) && /const OPEN_TO = \(17 \* 60 \+ 30\) \* 60000;/.test(app), 'schedule 09:30-17:30');
   ok(/OfficeWeather\.start\(\)/.test(app) && /setOfficeOpen', !s\)/.test(app), 'weather start + music schedule kept');
+  ok(/setActive', !s\)/.test(app), 'sleep mode stops the art rotation too');
 }
 
 // ---------- service worker in a fake worker scope ----------
@@ -257,13 +273,13 @@ async function swSim() {
   let wait;
   listeners.install({ waitUntil: (p) => { wait = p; } }); await wait;
   ok(self.skipped, 'sw: skipWaiting on install');
-  ok(store.get('pochua-greenhouse-v13').has(norm('./js/app.js?v=13')), 'sw: precached revisioned app.js');
+  ok(store.get('pochua-greenhouse-v15').has(norm('./js/app.js?v=15')), 'sw: precached revisioned app.js');
   listeners.activate({ waitUntil: (p) => { wait = p; } }); await wait; await new Promise((r) => setTimeout(r, 120));
-  ok(self.claimed && [...store.keys()].join() === 'pochua-greenhouse-v13', 'sw: v11 + winter-studio caches deleted, clients claimed');
-  ok(self.navigated === 'https://kylee2329-cpu.github.io/Winter-office/', 'sw: a v11 frame (no update UI) is reloaded onto v13 where navigate() exists');
+  ok(self.claimed && [...store.keys()].join() === 'pochua-greenhouse-v15', 'sw: v11 + winter-studio caches deleted, clients claimed');
+  ok(self.navigated === 'https://kylee2329-cpu.github.io/Winter-office/', 'sw: a v11 frame (no update UI) is reloaded onto v15 where navigate() exists');
   store.set('pochua-greenhouse-v12', new Map());
   self.navigated = null; listeners.activate({ waitUntil: (p) => { wait = p; } }); await wait; await new Promise((r) => setTimeout(r, 120));
-  ok(self.navigated === null && !store.has('pochua-greenhouse-v12'), 'sw: later activations (v12+ has its own prompt) never force a reload');
+  ok(self.navigated === null && !store.has('pochua-greenhouse-v12'), 'sw: later activations (v12 and newer prompt themselves) never force a reload');
   ok(!/waitUntil\([^)]*navigate/.test(sw) && /done\.then\([\s\S]*reloadOldFrames/.test(sw), 'sw: navigate() runs after activation (no activate/fetch deadlock)');
   const fire = (u, mode, hdrRange) => {
     let resp = null;
@@ -272,7 +288,8 @@ async function swSim() {
     return resp;
   };
   ok(fire('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=1&lon=2') === null, 'sw: weather API not intercepted');
-  ok(fire('./assets/audio/01-vivaldi-winter-largo.mp3') === null, 'sw: audio not intercepted');
+  ok(fire('./assets/audio/01_citypop_night_drive.mp3') === null, 'sw: audio not intercepted');
+  ok(fire('./assets/motion/wo/cartoon_motion_01_43.mp4') === null, 'sw: motion clips not intercepted (byte ranges)');
   fetched = []; const nav = await fire('./', 'navigate');
   ok(nav && /NET/.test(nav.body) && fetched.length === 1, 'sw: navigation network-first');
   ok(/cache: 'no-cache'/.test(sw), 'sw: navigation/js/css bypass the HTTP cache (relaunch right after deploy)');
@@ -280,7 +297,7 @@ async function swSim() {
   const navOff = await fire('./', 'navigate');
   ok(navOff && navOff.body, 'sw: navigation offline -> cached index');
   const jsOld = await fire('./js/app.js');          // an old v11 index.html asks without ?v=
-  ok(jsOld && /app\.js\?v=13/.test(jsOld.url || jsOld.body), 'sw: unrevisioned js offline -> v13 copy (ignoreSearch)');
+  ok(jsOld && /app\.js\?v=15/.test(jsOld.url || jsOld.body), 'sw: unrevisioned js offline -> v15 copy (ignoreSearch)');
   online = true;
 }
 await swSim();

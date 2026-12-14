@@ -1,12 +1,19 @@
-/* Pochua office frame: clock, Seoul office-hours schedule, HUD, weather
-   display, manual weather test and wiring for window.GreenhouseFX /
-   window.OfficeMusic.
+/* Pochua Winter-office frame: art slideshow, clock, Seoul office-hours
+   schedule, HUD, weather display, manual weather test and wiring for
+   window.OfficeGallery / window.GreenhouseFX / window.OfficeMusic.
 
    Load order (index.html, all defer):
-     effects.js (site root) -> js/audio.js -> js/weather.js -> js/app.js
-   effects.js / audio.js are optional at runtime: every call is feature-detected
-   and re-applied when they show up late (window 'load' + 'greenhousefxready' /
-   'officemusicready' events if those modules fire them).
+     effects.js (site root) -> js/gallery.js -> js/audio.js -> js/weather.js -> js/app.js
+   gallery.js / effects.js / audio.js are optional at runtime: every call is
+   feature-detected and re-applied when they show up late (window 'load' +
+   'greenhousefxready' / 'officemusicready' events if those modules fire them).
+
+   v15 (winter-office renewal): the frame shows ten 4:3 pieces (four cartoons,
+   four line drawings, two motion clips, 45 s each with a 1.2 s crossfade) and
+   is laid out as a 4:3 picture frame — the whole piece is always visible and
+   the blurred backdrop fills the margins of a 16:9 or portrait screen. The
+   music is the 17-track bossa/jazz/city-pop shuffle with its CC BY 4.0 credit
+   line in the ⓘ panel.
 
    Awake (office open): Asia/Seoul (UTC+9, no DST) Monday-Friday [09:30:00, 17:30:00).
    Sleep mode: every other moment (weekday 17:30-09:30, all Saturday/Sunday).
@@ -18,11 +25,9 @@
    - Layout is computed here (computeLayout) from the real visible viewport
      (innerWidth/innerHeight, so Safari's toolbars are respected) and written
      as px custom properties; style.css has no min()/max()/clamp()/inset/dvh.
-   - 4:3 family (aspect < SAFE_ASPECT = 1.7, incl. 1024x768, 16:10 and the shorter
-     Safari-with-toolbars heights): the whole picture is always shown
-     (forced contain), even if a v11 'cover' preference is saved or the fit
-     button is pressed, so the clock/weather and the three products on the
-     right shelf are never cropped.
+   - v15: the picture is 4:3, so the stage is a 4:3 box on every screen and is
+     always shown whole (nothing of a drawing is cropped); the blurred #bg
+     fills the margins of a 16:9 or portrait screen.
    - Taps: iOS 12 has no PointerEvent and does not send click to plain divs,
      so taps come from touchend (+ click for mouse). One tap shows the
      controls, the next tap (or 4 s) hides them; the synthetic click that
@@ -43,8 +48,7 @@
   const OPEN_FROM = (9 * 60 + 30) * 60000;    // 09:30 wake
   const OPEN_TO = (17 * 60 + 30) * 60000;            // 17:30 sleep
   const UI_MS = 4000;
-  const BUILD = 'v13';
-  const SAFE_ASPECT = 1.7;      // below this (4:3, 3:2, 16:10, Safari toolbars) the whole picture is forced
+  const BUILD = 'v15';
   const GHOST_MS = 800;         // a click this soon after a touch is the browser's synthetic copy
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const FX_LABEL = { sun: '햇살', cloud: '흐림', rain: '비', snow: '눈', wind: '바람', night: '야간' };
@@ -82,23 +86,23 @@
   const pad = (n) => String(n).padStart(2, '0');
   const hhmm = (ms) => { const k = kst(ms); return pad(k.h) + ':' + pad(k.mi); };
   // ---------- layout (pure: tested in tests/ipad_compat.test.mjs) ----------
-  // w,h = visible viewport in CSS px; pref = saved fit ('cover'|'contain').
+  // w,h = visible viewport in CSS px. The frame is a 4:3 picture frame: every
+  // piece is shown whole (nothing of a drawing is cropped) and the blurred
+  // #bg fills the margins of a 16:9 or portrait screen. Design space is
+  // 1920x1440 (4:3) and --u = sw / 1920, so the clock keeps its size relative
+  // to the picture on every screen.
   function computeLayout(w, h, pref) {
     w = Math.max(1, w); h = Math.max(1, h);
     const aspect = w / h;
-    const forced = aspect < SAFE_ASPECT;
-    const mode = forced || pref === 'contain' ? 'contain' : 'cover';
-    const sw = mode === 'contain' ? Math.min(w, h * 16 / 9) : Math.max(w, h * 16 / 9);
-    const sh = sw * 9 / 16, u = sw / 1920;
-    const cropX = Math.max(0, (sw - w) / 2), cropY = Math.max(0, (sh - h) / 2);
-    const clockR = Math.max(105 * u, cropX + 0.025 * w);
-    const clockT = Math.max(108 * u, cropY + 0.025 * h);
-    const visW = Math.min(sw, w);
+    const sw = Math.min(w, h * 4 / 3);
+    const sh = sw * 0.75, u = sw / 1920;
+    const clockR = Math.max(96 * u, 0.022 * w);
+    const clockT = Math.max(104 * u, 0.022 * h);
     return {
-      w: w, h: h, aspect: aspect, forced: forced, mode: mode, sw: sw, sh: sh, u: u,
+      w: w, h: h, aspect: aspect, forced: true, mode: 'contain', pref: pref || null, sw: sw, sh: sh, u: u,
       offX: (w - sw) / 2, offY: (h - sh) / 2,
       clockR: clockR, clockT: clockT,
-      clockMaxW: Math.max(120, visW - (clockR - cropX) - 12),
+      clockMaxW: Math.max(120, sw - clockR - 12),
       clockFs: Math.max(44, 176 * u), wxFs: Math.max(17, 42 * u), subFs: Math.max(12, 23 * u),
       pClockFs: Math.min(0.24 * w, 0.16 * h),
       pWxFs: Math.min(30, Math.max(15, 0.046 * w)), pSubFs: Math.min(18, Math.max(11, 0.03 * w))
@@ -123,6 +127,7 @@
 
   // ---------- module adapters ----------
   const fx = () => (window.GreenhouseFX && typeof window.GreenhouseFX.set === 'function') ? window.GreenhouseFX : null;
+  const gallery = () => (window.OfficeGallery && typeof window.OfficeGallery.start === 'function') ? window.OfficeGallery : null;
   const music = () => window.OfficeMusic || null;
   function call(obj, fn, ...args) {
     try { if (obj && typeof obj[fn] === 'function') return obj[fn](...args); }
@@ -194,6 +199,8 @@
       // audio.js semantics: setOfficeOpen(true) = frame awake, music allowed;
       // false = sleep mode, hard mute.
       call(music(), 'setOfficeOpen', !s);
+      // the art stops rotating while asleep (the last piece stays under the curtain)
+      call(gallery(), 'setActive', !s);
       applyFx();
       updateStartOverlay();
       updateMusicUi();
@@ -347,6 +354,9 @@
   function renderCredits() {
     if (creditsDone) return;
     const m = music(); const box = $('musicCredits');
+    // CC BY 4.0: the attribution line is shown as written, at the bottom of ⓘ
+    const line = $('musicCreditLine');
+    if (line && m && m.creditText) { line.textContent = m.creditText; line.hidden = false; }
     let c = m && (m.credits || m.tracks || (typeof m.getCredits === 'function' && call(m, 'getCredits')));
     if (!c) return;
     box.innerHTML = '';
@@ -455,14 +465,14 @@
     return lay;
   }
   function toggleFit() {
-    if (lay && lay.forced) {
-      showNotice('이 화면(4:3 계열)에서는 시계·날씨와 오른쪽 제품이 잘리지 않도록 그림 전체 보기로 고정돼요.', 5000);
-      return;
-    }
-    fitPref = fitPref === 'contain' ? 'cover' : 'contain';
-    try { localStorage.setItem('pochua.fit', fitPref); } catch (e) { /* ignore */ }
-    applyLayout(true);
-    showNotice(fitPref === 'contain' ? '그림 전체 보기' : '화면 꽉 채우기', 1800);
+    showNotice('이 액자는 4:3 그림이 잘리지 않도록 전체 보기로 맞춰져 있어요. 화면 비율이 다르면 남는 곳은 흐린 배경으로 채워요.', 5000);
+  }
+  // the blurred margins follow the piece that is on screen (a motion clip
+  // contributes its poster still)
+  function setBackdrop(src) {
+    const bg = $('bg');
+    if (!src || !bg) return;
+    bg.style.backgroundImage = 'url("' + String(src).replace(/"/g, '%22') + '")';
   }
 
   // ---------- notices (fit lock, update) ----------
@@ -675,6 +685,12 @@
 
     window.addEventListener('officeweatherchange', (e) => { wx = e.detail || wx; renderWeather(); applyFx(); });
     window.addEventListener('officemusicchange', () => { updateMusicUi(); updateStartOverlay(); });
+    window.addEventListener('officegallerychange', (e) => {
+      const d = (e && e.detail) || {};
+      setBackdrop(d.poster);
+      const id = d.state && d.state.id;
+      if (id) $('stage').setAttribute('data-slide', id);
+    });
     const late = () => { applySchedule(true); renderWeather(); };
     window.addEventListener('greenhousefxready', late);
     window.addEventListener('officemusicready', late);
@@ -706,6 +722,12 @@
     decideTap: decideTap,
     layout: () => applyLayout(false),
     tap: (type, target) => handleTap(type || 'click', { target: target || $('stage') }),
+    // art slideshow QA: jump to the next piece, or speed the rotation up
+    galleryNext: () => call(gallery(), 'next'),
+    setGalleryDwell: (ms) => call(gallery(), 'setDwell', ms),
+    gallerySlides: () => (gallery() ? gallery().slides() : []),
+    // QA: uncaught errors / console.error recorded since the page started
+    errors: () => (window.__errors || []).slice(),
     getState: () => window.__dash.state()
   };
   // read-only QA snapshot: officeOpen === frame awake (Mon-Fri 09:30-17:30 KST),
@@ -724,6 +746,8 @@
                         fetchedAt: wx.fetchedAt, validTime: wx.validTime, error: wx.error, place: wx.place || null } : null,
         weatherTest: wxTest, fxMode: p.mode, realFxMode: p.realMode, fxActive: p.active, isDay: p.isDay, wind: p.wind,
         fxLoaded: !!fx(), musicLoaded: !!music(), music: musicState(),
+        gallery: gallery() ? gallery().getState() : null,
+        errors: (window.__errors || []).length,
         build: BUILD, uiVisible: body.classList.contains('ui-visible'), updateReady: updateReady,
         layout: lay ? { mode: lay.mode, forced: lay.forced, fitPref: fitPref, vw: lay.w, vh: lay.h, sw: Math.round(lay.sw), sh: Math.round(lay.sh) } : null
       };
@@ -741,15 +765,18 @@
     fitPref = fit === 'contain' ? 'contain' : 'cover';
     applyLayout(true);
     bind();
-    const img = $('scene');
-    const ready = () => {
-      $('stage').classList.add('ready');
-      // blurred margin backdrop = whatever image the browser actually loaded
-      // (iOS 12 picks the JPEG because it has no WebP)
-      const src = img.currentSrc || img.src, bg = $('bg');
-      if (src && bg && img.naturalWidth) bg.style.backgroundImage = 'url("' + src.replace(/"/g, '%22') + '")';
-    };
-    if (img.complete && img.naturalWidth) ready(); else { img.addEventListener('load', ready); img.addEventListener('error', ready); }
+    // art slideshow (js/gallery.js). Without it the first-paint placeholder
+    // picture stays on screen and the frame still works.
+    const g = gallery();
+    if (g) {
+      if (q.get('dwell')) call(g, 'setDwell', Number(q.get('dwell')));   // QA: ?dwell=4000
+      call(g, 'start');
+      const gs = call(g, 'getState');
+      setBackdrop(gs && gs.poster);
+    } else {
+      setBackdrop('assets/images/wo/cartoon_01.jpg');
+    }
+    $('stage').classList.add('ready');
     body.classList.remove('booting'); body.classList.add('ready');
     setWeatherTest(null, true);
     applySchedule(true);
