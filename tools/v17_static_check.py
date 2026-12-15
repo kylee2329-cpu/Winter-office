@@ -147,6 +147,8 @@ ok('v.style.objectPosition = focusPos' in gal, 'gallery: focus applied as object
 ok("'50% ' + (typeof s.focus === 'number'" in gal, 'gallery: object-position centred horizontally')
 ok("g.style.objectFit = 'cover'" in gal and 'g.style.objectPosition = focusPos' in gal,
    'gallery: the poster fallback gets the same 4:5 crop')
+ok('var mine = ++gen;' in gal and 'if (painted || mine !== gen) return;' in gal,
+   'gallery: a stale paint never reveals (no empty layer when next() runs twice in one crossfade)')
 
 # ---------- files named by the slides exist ----------
 missing = []

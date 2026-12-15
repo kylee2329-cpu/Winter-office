@@ -115,6 +115,7 @@
 
   var host = null, layers = [], front = 0;
   var index = 0, timer = 0, earlyTimer = 0, clearTimer = 0;
+  var gen = 0;               // bumped by every show(): a stale paint never reveals
   var active = false, started = false, ready = false;
   var mode = 'img';          // how the current piece is shown: img | video | gif
   var preloaded = {};
@@ -273,7 +274,12 @@
     var back = layers[1 - front], prev = layers[front];
     var target = slide(i);
     index = i;
+    // Only the newest show() may flip the layers. next() twice inside one
+    // paint (the crossfade plus a slow clip's first frame) would otherwise
+    // reveal the same layer twice and leave an empty one on screen.
+    var mine = ++gen;
     var reveal = function () {
+      if (mine !== gen) return;
       back.className = layerClass(i, true, instant);
       prev.className = 'slide';
       ready = true;
@@ -293,7 +299,7 @@
 
     var painted = false;
     var onPainted = function () {
-      if (painted) return;
+      if (painted || mine !== gen) return;
       painted = true;
       // one paint after the element exists, so the fade has a start value
       setTimeout(reveal, instant ? 0 : 60);

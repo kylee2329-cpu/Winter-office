@@ -248,6 +248,8 @@ ok(/id="notice"/.test(html), 'index.html has the notice slot');
     'gallery: the focus is applied as object-position (centre horizontally)');
   ok(/g\.style\.objectFit = 'cover'/.test(gal) && /g\.style\.objectPosition = focusPos/.test(gal),
     'gallery: a card poster fallback gets the same 4:5 crop');
+  ok(/var mine = \+\+gen;/.test(gal) && /if \(painted \|\| mine !== gen\) return;/.test(gal),
+    'gallery: a stale paint never reveals (next() twice inside one crossfade leaves no empty layer)');
 }
 { // the art, the credits and the schedule are wired in
   ok(/id="gallery"/.test(html) && /assets\/images\/wo\/cartoon_01\.jpg/.test(html), 'index.html has the slideshow stage + first piece');
