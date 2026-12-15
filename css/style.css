@@ -111,10 +111,10 @@ html, body {
   height: 90%;
   margin: 0;
   -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%);
-  border-radius: -webkit-calc(16 * var(--u)); border-radius: calc(16 * var(--u));
+  border-radius: -webkit-calc(30 * var(--u)); border-radius: calc(30 * var(--u));
   overflow: hidden; background: #FAF5E8;
-  box-shadow: 0 calc(8 * var(--u)) calc(26 * var(--u)) rgba(90, 66, 44, .16),
-              0 0 0 calc(2 * var(--u)) rgba(255, 252, 244, .85);
+  box-shadow: 0 calc(12 * var(--u)) calc(38 * var(--u)) rgba(90, 66, 44, .20),
+              0 0 0 calc(3 * var(--u)) rgba(255, 252, 244, .9);
 }
 .chua-frame { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 #gallery .slide .chua-frame video, #gallery .slide .chua-frame img {
