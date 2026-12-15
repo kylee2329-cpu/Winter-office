@@ -116,6 +116,7 @@
   var host = null, layers = [], front = 0;
   var index = 0, timer = 0, earlyTimer = 0, clearTimer = 0;
   var gen = 0;               // bumped by every show(): a stale paint never reveals
+  var paintLayer = null;     // the layer a pending paint is filling (never cleared)
   var active = false, started = false, ready = false;
   var mode = 'img';          // how the current piece is shown: img | video | gif
   var preloaded = {};
@@ -278,8 +279,10 @@
     // paint (the crossfade plus a slow clip's first frame) would otherwise
     // reveal the same layer twice and leave an empty one on screen.
     var mine = ++gen;
+    paintLayer = back;
     var reveal = function () {
       if (mine !== gen) return;
+      paintLayer = null;
       back.className = layerClass(i, true, instant);
       prev.className = 'slide';
       ready = true;
@@ -289,8 +292,9 @@
       for (k = 0; k < vids.length; k++) { try { vids[k].pause(); } catch (e) {} }
       clearTimeout(clearTimer);
       clearTimer = setTimeout(function () {
-        // only empty the layer that is no longer on screen
-        if (prev !== layers[front]) prev.innerHTML = '';
+        // only empty a layer that is neither on screen nor being painted right
+        // now (a clip whose first frame is still loading must not be wiped)
+        if (prev !== layers[front] && prev !== paintLayer) prev.innerHTML = '';
       }, FADE + 400);
       front = 1 - front;
       emit();
@@ -349,7 +353,9 @@
     front = 0;
     // the first picture must be on screen immediately (no fade from blank)
     index = 0;
+    paintLayer = a;
     paint(a, 0, function () {
+      paintLayer = null;
       a.className = layerClass(0, true, true);
       ready = true;
       front = 0;

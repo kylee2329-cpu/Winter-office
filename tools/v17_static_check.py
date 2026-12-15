@@ -149,6 +149,8 @@ ok("g.style.objectFit = 'cover'" in gal and 'g.style.objectPosition = focusPos' 
    'gallery: the poster fallback gets the same 4:5 crop')
 ok('var mine = ++gen;' in gal and 'if (painted || mine !== gen) return;' in gal,
    'gallery: a stale paint never reveals (no empty layer when next() runs twice in one crossfade)')
+ok('prev !== paintLayer) prev.innerHTML' in gal and 'paintLayer = back;' in gal and 'paintLayer = null;' in gal,
+   'gallery: a layer being painted is never emptied by the crossfade timer')
 
 # ---------- files named by the slides exist ----------
 missing = []
