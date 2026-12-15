@@ -91,12 +91,19 @@ html, body {
   opacity: 1; -webkit-transition: none; transition: none; object-fit: cover;
 }
 
-/* ---------- v16: 츄아 clips on the cream wall ----------
+/* ---------- v16: 츄아 clips on the cream wall (v17: 4:5 card) ----------
    #FAF5E8 is the clips' own background, so the 4:3 stage reads as one warm
-   cream wall. A 16:9 clip is drawn whole (object-fit: contain) and a 9:16
-   clip sits in a rounded portrait card in the middle. The card is sized from
-   the always-4:3 stage: height 90% of the stage height = 90% * 0.75 of its
-   width, and 9:16 of that height is 90% * 0.421875 of the stage width.
+   cream wall. A 16:9 clip is drawn whole (object-fit: contain) and a vertical
+   clip sits in a rounded card in the middle. The card is sized from the
+   always-4:3 stage: height 90% of the stage height = 90% * 0.75 of its width,
+   and 4:5 of that height is 90% * 0.6 of the stage width.
+   v16 drew the 9:16 card at 90% * 0.421875 of the stage width; v17 makes it
+   4:5 (0.8 instead of 0.5625), and the 720x1280 clip fills the card
+   width-wise with object-fit: cover, so the character reads about 1.4x
+   larger (1.4225 = 0.8 / 0.5625). cover trims only the pale band above and
+   below the clip's artwork; each clip carries its own object-position focus
+   (see the card slides in js/gallery.js) so no ear, cherry stem, foot or
+   lettering is cut.
    (No CSS aspect-ratio: Safari 12 has none.) */
 #gallery .slide.clip, #gallery .slide.card {
   background-color: #FAF5E8;
@@ -107,7 +114,7 @@ html, body {
 }
 .chua-card {
   position: absolute; left: 50%; top: 50%;
-  width: -webkit-calc(90% * 0.421875); width: calc(90% * 0.421875);
+  width: -webkit-calc(90% * 0.6); width: calc(90% * 0.6);
   height: 90%;
   margin: 0;
   -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%);

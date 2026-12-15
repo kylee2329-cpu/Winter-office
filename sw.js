@@ -8,6 +8,9 @@
    v16: the eleven 츄아 (Chua) clips join the set (21 pieces). The service
    worker still never intercepts the .mp4 files (byte ranges), so a new clip
    is simply fetched from GitHub Pages when the slideshow preloads it.
+   v17: the six vertical clips move from a 9:16 card to a 4:5 card (about
+   1.4x larger character) — same clip files, css/js only, so every precached
+   entry keeps working and the old v16 cache is dropped on activate.
    Retains v12/v13: iPad mini 2 / iOS 12 fixes (whole-picture view, touch taps,
    old-WebKit CSS) and the 17:30 Seoul close with the dimmed sleep curtain.
    css/js are revisioned in index.html (?v=15), so a frame that relaunches
@@ -24,8 +27,8 @@
    Old Safari (iOS 12): no navigation preload, and a redirected response is
    never cached as index.html (Safari refuses redirected navigation replies).
 */
-const VERSION = 'pochua-greenhouse-v16';
-const REV = '16';
+const VERSION = 'pochua-greenhouse-v17';
+const REV = '17';
 const SHELL = [
   './',
   './index.html',
@@ -55,9 +58,9 @@ self.addEventListener('install', (event) => {
 });
 
 // builds up to v15 have no update prompt or an older prompt: a frame still
-// showing one of them is reloaded once onto v16 where the browser allows it
+// showing one of them is reloaded once onto v17 where the browser allows it
 // (WindowClient.navigate; iOS 12 lacks it, so there the next app relaunch
-// picks v16 up)
+// picks v17 up)
 const NO_UPDATE_UI = /^(winter-studio-v\d+|pochua-greenhouse-v([1-9]|1[0-1]))$/;
 self.addEventListener('activate', (event) => {
   let fromOld = false;

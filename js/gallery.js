@@ -7,8 +7,15 @@
    v16: the eleven 츄아 (Chua) clips of the same package are added — five 16:9
    brand clips (1280×720, 6 s) that fill the 4:3 stage, and six 9:16 sample
    clips (720×1280) shown as a portrait card on the cream wall. 21 pieces in
-   all; the order mixes pictures, 4:3 motion, 16:9 clips and 9:16 cards so no
-   kind ever plays twice in a row.
+   all; the order mixes pictures, 4:3 motion, 16:9 clips and vertical cards so
+   no kind ever plays twice in a row.
+   v17 (이성근 대표님 요청, 2026-12-15): the six vertical clips are shown in a
+   4:5 card instead of 9:16, so the character reads about 1.4× larger. The
+   720×1280 clip fills the card width-wise (object-fit: cover) and cover trims
+   the pale band above and below the artwork; each card slide carries a
+   `focus` (0–100, applied as object-position '50% focus%') measured on the
+   clip's frames so the crop keeps the whole character — ears, cherry stem,
+   feet, lettering — in all six clips.
 
    Order (0-README §3, mood alternation, v16):
      cartoon_01 → chua_01 → lineart_01 → chua_v01 → motion_01 → chua_02
@@ -16,11 +23,12 @@
      → lineart_03 → chua_04 → chua_v04 → motion_02 → cartoon_04 → chua_v05
      → lineart_04 → chua_05 → chua_v06 (repeat)
 
-   Geometry (v16): every piece keeps its aspect ratio. A 16:9 clip is drawn
-   whole inside the 4:3 stage on a #FAF5E8 wall (its own cream background, so
-   the bands read as part of the picture), and a 9:16 clip sits in a rounded
-   portrait card in the middle of the same wall. Nothing is stretched or
-   cropped away.
+   Geometry (v16/v17): a 16:9 clip is drawn whole inside the 4:3 stage on a
+   #FAF5E8 wall (its own cream background, so the bands read as part of the
+   picture), and a vertical clip sits in a rounded 4:5 card (v17; 9:16 in v16;
+   css/style.css sizes it from the 4:3 stage) in the middle of the same wall.
+   Nothing is stretched. The pictures and the 16:9 clips are never cropped;
+   only a vertical clip's pale headroom/tailroom is trimmed by its `focus`.
 
    Timing: 45 s per piece, 1.2 s crossfade. Two layers only (old iPads), so
    the incoming piece is built in the hidden layer and revealed once its
@@ -53,7 +61,7 @@
   var CHP = 'assets/chua/posters/';
 
   /* type: image | motion (4:3 clip) | clip (16:9 fills the stage)
-           | card (9:16 portrait card on the cream wall) */
+           | card (vertical clip in the 4:5 card on the cream wall) */
   var SLIDES = [
     { id: 'cartoon-01', type: 'image', src: IMG + 'cartoon_01.jpg', poster: IMG + 'cartoon_01.jpg',
       label: '데스크 위에서 통통 튀는 포츄아 제품' },
@@ -61,7 +69,7 @@
       label: '츄아 겨울 코코아 한 모금 (가로 영상)' },
     { id: 'lineart-01', type: 'image', src: IMG + 'lineart_01.jpg', poster: IMG + 'lineart_01.jpg',
       label: '크림 페이퍼 위 한 줄 드로잉과 수채화' },
-    { id: 'chua-v01', type: 'card', src: CHV + 'v01_cold_snow_222783.mp4', poster: CHP + 'v01_cold_snow_222783.jpg',
+    { id: 'chua-v01', type: 'card', focus: 62, src: CHV + 'v01_cold_snow_222783.mp4', poster: CHP + 'v01_cold_snow_222783.jpg',
       label: '눈밭 포켓 속 체리 츄아 (세로 영상)' },
     { id: 'motion-01', type: 'motion', src: MO + 'cartoon_motion_01_43.mp4', gif: MO + 'cartoon_motion_01_43.gif',
       poster: IMG + 'cartoon_01.jpg', label: '통통 튀는 제품 (움직이는 컷)' },
@@ -69,13 +77,13 @@
       label: '츄아 립에센스 팝, 6종 캡슐 (가로 영상)' },
     { id: 'cartoon-02', type: 'image', src: IMG + 'cartoon_02.jpg', poster: IMG + 'cartoon_02.jpg',
       label: '코트 포켓에서 쏙 나와 손 흔드는 컷' },
-    { id: 'chua-v02', type: 'card', src: CHV + 'v02_pocket_blanket_222784.mp4', poster: CHP + 'v02_pocket_blanket_222784.jpg',
+    { id: 'chua-v02', type: 'card', focus: 50, src: CHV + 'v02_pocket_blanket_222784.mp4', poster: CHP + 'v02_pocket_blanket_222784.jpg',
       label: '포켓 이불 속 체리 츄아 (세로 영상)' },
     { id: 'lineart-02', type: 'image', src: IMG + 'lineart_02.jpg', poster: IMG + 'lineart_02.jpg',
       label: '책 더미와 머그컵, 유칼립투스 라인 드로잉' },
     { id: 'chua-03', type: 'clip', src: CH + 'chua_03_snowman_play.mp4', poster: CHP + 'chua_03_snowman_play.jpg',
       label: '츄아 눈사람 놀이 (가로 영상)' },
-    { id: 'chua-v03', type: 'card', src: CHV + 'v03_cherry_swing_222785.mp4', poster: CHP + 'v03_cherry_swing_222785.jpg',
+    { id: 'chua-v03', type: 'card', focus: 50, src: CHV + 'v03_cherry_swing_222785.mp4', poster: CHP + 'v03_cherry_swing_222785.jpg',
       label: '체리 꼭지 그네 타는 츄아 (세로 영상)' },
     { id: 'cartoon-03', type: 'image', src: IMG + 'cartoon_03.jpg', poster: IMG + 'cartoon_03.jpg',
       label: '체리와 리본, 레이스 키치 무드의 두 병' },
@@ -83,19 +91,19 @@
       label: '리본 묶은 병과 체리 접시, 드라이플라워' },
     { id: 'chua-04', type: 'clip', src: CH + 'chua_04_citypop_groove.mp4', poster: CHP + 'chua_04_citypop_groove.jpg',
       label: '츄아 시티팝 그루브 (가로 영상)' },
-    { id: 'chua-v04', type: 'card', src: CHV + 'v04_line_walk_222786.mp4', poster: CHP + 'v04_line_walk_222786.jpg',
+    { id: 'chua-v04', type: 'card', focus: 49, src: CHV + 'v04_line_walk_222786.mp4', poster: CHP + 'v04_line_walk_222786.jpg',
       label: '7종 츄아 손잡고 걷기 (세로 영상)' },
     { id: 'motion-02', type: 'motion', src: MO + 'cartoon_motion_02_43.mp4', gif: MO + 'cartoon_motion_02_43.gif',
       poster: IMG + 'cartoon_04.jpg', label: '눈 내리는 창가에서 손 흔들기 (움직이는 컷)' },
     { id: 'cartoon-04', type: 'image', src: IMG + 'cartoon_04.jpg', poster: IMG + 'cartoon_04.jpg',
       label: '눈 내리는 창가 서재, 목도리 두른 제품' },
-    { id: 'chua-v05', type: 'card', src: CHV + 'v05_pocket_cup_222789.mp4', poster: CHP + 'v05_pocket_cup_222789.jpg',
+    { id: 'chua-v05', type: 'card', focus: 57, src: CHV + 'v05_pocket_cup_222789.mp4', poster: CHP + 'v05_pocket_cup_222789.jpg',
       label: '포켓 컵에 모여 웃는 7종 츄아 (세로 영상)' },
     { id: 'lineart-04', type: 'image', src: IMG + 'lineart_04.jpg', poster: IMG + 'lineart_04.jpg',
       label: '아치 창가의 겨울 설경 수채화' },
     { id: 'chua-05', type: 'clip', src: CH + 'chua_05_goodnight_pocket.mp4', poster: CHP + 'chua_05_goodnight_pocket.jpg',
       label: '츄아 굿나잇 포켓 (가로 영상)' },
-    { id: 'chua-v06', type: 'card', src: CHV + 'v06_pocket_cup_b_222792.mp4', poster: CHP + 'v06_pocket_cup_b_222792.jpg',
+    { id: 'chua-v06', type: 'card', focus: 57, src: CHV + 'v06_pocket_cup_b_222792.mp4', poster: CHP + 'v06_pocket_cup_b_222792.jpg',
       label: '포켓 컵 속 7종 츄아, 다른 테이크 (세로 영상)' }
   ];
 
@@ -192,7 +200,7 @@
     layer.innerHTML = '';
 
     if (s.type === 'motion' || s.type === 'clip' || s.type === 'card') {
-      // a 9:16 clip sits in a rounded portrait card on the cream wall; the
+      // a vertical clip sits in a rounded 4:5 card on the cream wall; the
       // other clips are drawn whole in the stage itself
       var box = layer;
       if (s.type === 'card') {
@@ -205,6 +213,11 @@
       }
       var v = buildVideo(s);
       node = v;
+      // v17: the 4:5 card trims the clip's pale headroom/tailroom, and each
+      // card slide's focus (0 = top, 100 = bottom) keeps the whole character
+      // inside the card — see the card slides above
+      var focusPos = '50% ' + (typeof s.focus === 'number' ? s.focus : 50) + '%';
+      v.style.objectPosition = focusPos;
       box.appendChild(v);
       // the MP4 cannot be decoded/played here: use the GIF of the same clip,
       // then the poster still (the chua clips have a poster JPG only)
@@ -212,6 +225,11 @@
         if (settled) return;
         var g = buildImage(src);
         g.className = 'clip-still';
+        // the still of a card clip gets the same 4:5 crop as its video
+        if (s.type === 'card') {
+          g.style.objectFit = 'cover';
+          g.style.objectPosition = focusPos;
+        }
         box.innerHTML = '';
         box.appendChild(g);
         node = g;

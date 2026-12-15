@@ -9,9 +9,9 @@
 // 3) static old-WebKit checks: css has no inset/min()/max()/clamp()/dvh/flex
 //    gap/aspect-ratio; js has no syntax newer than Safari 12 and no
 //    pointer-only events.
-// 4) release consistency: build v15 in index/app/sw, revisioned css/js
+// 4) release consistency: build v17 in index/app/sw, revisioned css/js
 //    (effects.js + gallery.js + audio.js + weather.js + app.js).
-// 5) service worker v15 in a fake worker scope (old caches dropped, routing).
+// 5) service worker v17 in a fake worker scope (old caches dropped, routing).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -202,22 +202,22 @@ const html = read('index.html');
 const sw = read('sw.js');
 const BUILD = (app.match(/const BUILD = '(v\d+)'/) || [])[1];
 const REV = (sw.match(/const REV = '(\d+)'/) || [])[1];
-ok(BUILD === 'v16', 'app.js BUILD v16');
-ok(/const VERSION = 'pochua-greenhouse-v16'/.test(sw) && REV === '16', 'sw.js VERSION/REV v16');
+ok(BUILD === 'v17', 'app.js BUILD v17');
+ok(/const VERSION = 'pochua-greenhouse-v17'/.test(sw) && REV === '17', 'sw.js VERSION/REV v17');
 ok(new RegExp(`<meta name="pochua-build" content="${BUILD}">`).test(html), 'index.html build meta matches app.js');
 const refs = [...html.matchAll(/(?:src|href)="((?:js\/|css\/|effects\.js)[^"]*)"/g)].map((m) => m[1]);
 ok(refs.length === 6 && refs.every((r) => r.endsWith('?v=' + REV)), 'index.html css/js revisioned ?v=' + REV + ' (' + refs.join(' ') + ')');
 ok(refs.some((r) => /js\/gallery\.js/.test(r)), 'index.html loads the art slideshow (js/gallery.js)');
 for (const r of refs) ok(sw.includes("'./" + r.replace('?v=' + REV, "?v=' + REV")), 'sw precaches ' + r);
 ok(/id="notice"/.test(html), 'index.html has the notice slot');
-{ // v16: the eleven 츄아 clips (5 × 16:9 fill + 6 × 9:16 card) join the ten v15 pieces
+{ // v16/v17: the eleven 츄아 clips (5 × 16:9 fill + 6 × 4:5 card) join the ten v15 pieces
   const gal = read('js/gallery.js');
   const ids = [...gal.matchAll(/\{ id: '([^']+)', type: '([^']+)'/g)].map((m) => [m[1], m[2]]);
   ok(ids.length === 21, 'gallery: 21 pieces (' + ids.length + ')');
   const byType = {};
   for (const [, ty] of ids) byType[ty] = (byType[ty] || 0) + 1;
   ok(byType.image === 8 && byType.motion === 2 && byType.clip === 5 && byType.card === 6,
-    'gallery: 8 images, 2 4:3 motion, 5 16:9 clips, 6 9:16 cards (' + JSON.stringify(byType) + ')');
+    'gallery: 8 images, 2 4:3 motion, 5 16:9 clips, 6 vertical cards (' + JSON.stringify(byType) + ')');
   let same = [];
   const kind = (id) => id.indexOf('chua-v') === 0 ? 'card' : id.indexOf('chua') === 0 ? 'clip' : id.split('-')[0];
   for (let i = 1; i < ids.length; i++) if (kind(ids[i][0]) === kind(ids[i - 1][0])) same.push(ids[i][0]);
@@ -225,12 +225,29 @@ ok(/id="notice"/.test(html), 'index.html has the notice slot');
   for (const s of ['chua_01_winter_cocoa', 'chua_02_lip_essence_pop', 'chua_03_snowman_play', 'chua_04_citypop_groove', 'chua_05_goodnight_pocket']) {
     ok(gal.includes("'" + s + ".mp4'"), 'gallery: 16:9 clip ' + s);
   }
-  for (let k = 1; k <= 6; k++) ok(new RegExp("'v0" + k + "_[a-z0-9_]+\\.mp4'").test(gal), 'gallery: 9:16 card 0' + k);
+  for (let k = 1; k <= 6; k++) ok(new RegExp("'v0" + k + "_[a-z0-9_]+\\.mp4'").test(gal), 'gallery: vertical card 0' + k);
   ok(/v\.setAttribute\('muted', ''\)/.test(gal) && /v\.setAttribute\('autoplay', ''\)/.test(gal) &&
      /v\.setAttribute\('playsinline', ''\)/.test(gal) && /v\.setAttribute\('loop', ''\)/.test(gal) && /v\.muted = true/.test(gal),
     'gallery: every clip is muted autoplay loop playsinline');
-  ok(/\.chua-card\s*\{/.test(cssNoComments) && /#FAF5E8/.test(cssNoComments), 'css: 9:16 clips sit in a #FAF5E8 portrait card');
+  ok(/\.chua-card\s*\{/.test(cssNoComments) && /#FAF5E8/.test(cssNoComments), 'css: vertical clips sit in a #FAF5E8 card');
   ok(/#gallery \.slide\.clip video[^{]*\{[^}]*object-fit: contain/.test(cssNoComments), 'css: 16:9 clips are drawn whole on the cream wall');
+  // v17: the card is 4:5 (90% * 0.6 of the 4:3 stage width = 54% of it), up
+  // from v16's 9:16 (90% * 0.421875) — the character reads 0.8/0.5625 = 1.42x
+  const cardRule = (cssNoComments.match(/\.chua-card\s*\{[^}]*\}/) || [''])[0];
+  ok(/width:\s*calc\(90% \* 0\.6\)/.test(cardRule) && /-webkit-calc\(90% \* 0\.6\)/.test(cardRule),
+    'css: 4:5 card width = calc(90% * 0.6) (with the old-WebKit prefix)');
+  ok(/height:\s*90%/.test(cardRule), 'css: 4:5 card height stays 90% of the stage');
+  ok(!/0\.421875/.test(cssNoComments), 'css: the v16 9:16 card width is gone');
+  ok(/object-fit: cover/.test((cssNoComments.match(/#gallery \.slide \.chua-frame video[^{]*\{[^}]*\}/) || [''])[0]),
+    'css: a vertical clip fills its card (object-fit: cover)');
+  // every card slide carries a focus so cover only trims the pale band
+  const cards = [...gal.matchAll(/\{ id: '(chua-v0\d)', type: 'card', focus: (\d+)/g)].map((m) => [m[1], Number(m[2])]);
+  ok(cards.length === 6, 'gallery: all six vertical cards carry a focus (' + cards.length + ')');
+  ok(cards.every(([, f]) => f >= 0 && f <= 100), 'gallery: each focus is a 0-100 object-position value');
+  ok(/v\.style\.objectPosition = focusPos/.test(gal) && /'50% ' \+ \(typeof s\.focus === 'number'/.test(gal),
+    'gallery: the focus is applied as object-position (centre horizontally)');
+  ok(/g\.style\.objectFit = 'cover'/.test(gal) && /g\.style\.objectPosition = focusPos/.test(gal),
+    'gallery: a card poster fallback gets the same 4:5 crop');
 }
 { // the art, the credits and the schedule are wired in
   ok(/id="gallery"/.test(html) && /assets\/images\/wo\/cartoon_01\.jpg/.test(html), 'index.html has the slideshow stage + first piece');
@@ -295,10 +312,10 @@ async function swSim() {
   let wait;
   listeners.install({ waitUntil: (p) => { wait = p; } }); await wait;
   ok(self.skipped, 'sw: skipWaiting on install');
-  ok(store.get('pochua-greenhouse-v15').has(norm('./js/app.js?v=15')), 'sw: precached revisioned app.js');
+  ok(store.get('pochua-greenhouse-v17').has(norm('./js/app.js?v=17')), 'sw: precached revisioned app.js');
   listeners.activate({ waitUntil: (p) => { wait = p; } }); await wait; await new Promise((r) => setTimeout(r, 120));
-  ok(self.claimed && [...store.keys()].join() === 'pochua-greenhouse-v15', 'sw: v11 + winter-studio caches deleted, clients claimed');
-  ok(self.navigated === 'https://kylee2329-cpu.github.io/Winter-office/', 'sw: a v11 frame (no update UI) is reloaded onto v15 where navigate() exists');
+  ok(self.claimed && [...store.keys()].join() === 'pochua-greenhouse-v17', 'sw: v11 + winter-studio caches deleted, clients claimed');
+  ok(self.navigated === 'https://kylee2329-cpu.github.io/Winter-office/', 'sw: a v11 frame (no update UI) is reloaded onto v17 where navigate() exists');
   store.set('pochua-greenhouse-v12', new Map());
   self.navigated = null; listeners.activate({ waitUntil: (p) => { wait = p; } }); await wait; await new Promise((r) => setTimeout(r, 120));
   ok(self.navigated === null && !store.has('pochua-greenhouse-v12'), 'sw: later activations (v12 and newer prompt themselves) never force a reload');
@@ -319,7 +336,7 @@ async function swSim() {
   const navOff = await fire('./', 'navigate');
   ok(navOff && navOff.body, 'sw: navigation offline -> cached index');
   const jsOld = await fire('./js/app.js');          // an old v11 index.html asks without ?v=
-  ok(jsOld && /app\.js\?v=15/.test(jsOld.url || jsOld.body), 'sw: unrevisioned js offline -> v15 copy (ignoreSearch)');
+  ok(jsOld && /app\.js\?v=17/.test(jsOld.url || jsOld.body), 'sw: unrevisioned js offline -> v17 copy (ignoreSearch)');
   online = true;
 }
 await swSim();

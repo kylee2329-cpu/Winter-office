@@ -9,3 +9,6 @@ assets/audio/src_*
 # local QC renders
 qc/
 tools/__pycache__/
+
+# QA renders (crop profiles, contact sheets)
+tests/out/

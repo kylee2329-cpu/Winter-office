@@ -17,6 +17,9 @@
    v16: eleven 츄아 (Chua) clips join them (five 16:9 brand clips + six 9:16
    sample clips as a portrait card) — 21 pieces, the blurred #bg follows the
    clip's poster.
+   v17: the six vertical clips are drawn in a 4:5 card (was 9:16), so the
+   character reads about 1.4x larger; each card keeps its own focus (see
+   js/gallery.js) so nothing of the artwork is cut.
 
    Awake (office open): Asia/Seoul (UTC+9, no DST) Monday-Friday [09:30:00, 17:30:00).
    Sleep mode: every other moment (weekday 17:30-09:30, all Saturday/Sunday).
@@ -51,7 +54,7 @@
   const OPEN_FROM = (9 * 60 + 30) * 60000;    // 09:30 wake
   const OPEN_TO = (17 * 60 + 30) * 60000;            // 17:30 sleep
   const UI_MS = 4000;
-  const BUILD = 'v16';
+  const BUILD = 'v17';
   const GHOST_MS = 800;         // a click this soon after a touch is the browser's synthetic copy
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const FX_LABEL = { sun: '햇살', cloud: '흐림', rain: '비', snow: '눈', wind: '바람', night: '야간' };
