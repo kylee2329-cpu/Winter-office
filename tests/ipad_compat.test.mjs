@@ -219,12 +219,13 @@ ok(/id="notice"/.test(html), 'index.html has the notice slot');
   ok(byType.image === 8 && byType.motion === 2 && byType.clip === 5 && byType.card === 6,
     'gallery: 8 images, 2 4:3 motion, 5 16:9 clips, 6 9:16 cards (' + JSON.stringify(byType) + ')');
   let same = [];
-  for (let i = 1; i < ids.length; i++) if (ids[i][1] === ids[i - 1][1]) same.push(ids[i][0]);
+  const kind = (id) => id.indexOf('chua-v') === 0 ? 'card' : id.indexOf('chua') === 0 ? 'clip' : id.split('-')[0];
+  for (let i = 1; i < ids.length; i++) if (kind(ids[i][0]) === kind(ids[i - 1][0])) same.push(ids[i][0]);
   ok(same.length === 0, 'gallery: no kind plays twice in a row ' + same.join(','));
   for (const s of ['chua_01_winter_cocoa', 'chua_02_lip_essence_pop', 'chua_03_snowman_play', 'chua_04_citypop_groove', 'chua_05_goodnight_pocket']) {
-    ok(new RegExp("assets/chua/" + s + "\\.mp4").test(gal), 'gallery: 16:9 clip ' + s);
+    ok(gal.includes("'" + s + ".mp4'"), 'gallery: 16:9 clip ' + s);
   }
-  for (let k = 1; k <= 6; k++) ok(new RegExp("assets/chua/vertical/v0" + k + "_[a-z0-9_]+\\.mp4").test(gal), 'gallery: 9:16 card 0' + k);
+  for (let k = 1; k <= 6; k++) ok(new RegExp("'v0" + k + "_[a-z0-9_]+\\.mp4'").test(gal), 'gallery: 9:16 card 0' + k);
   ok(/v\.setAttribute\('muted', ''\)/.test(gal) && /v\.setAttribute\('autoplay', ''\)/.test(gal) &&
      /v\.setAttribute\('playsinline', ''\)/.test(gal) && /v\.setAttribute\('loop', ''\)/.test(gal) && /v\.muted = true/.test(gal),
     'gallery: every clip is muted autoplay loop playsinline');
