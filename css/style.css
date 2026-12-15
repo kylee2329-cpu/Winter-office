@@ -1,4 +1,4 @@
-/* Pochua Winter Office frame (v15)
+/* Pochua Winter Office frame (v16 — v15 + the 츄아 clips)
    One 4:3 stage (1920x1440 design units) — the artwork is 4:3, so a 16:9 or
    portrait screen shows the whole piece with the blurred #bg in the margins.
    --u = 1 design pixel on screen.
@@ -89,6 +89,40 @@ html, body {
 /* a first-paint placeholder until gallery.js paints its layers (same 4:3 crop) */
 #gallery > img.slide {
   opacity: 1; -webkit-transition: none; transition: none; object-fit: cover;
+}
+
+/* ---------- v16: 츄아 clips on the cream wall ----------
+   #FAF5E8 is the clips' own background, so the 4:3 stage reads as one warm
+   cream wall. A 16:9 clip is drawn whole (object-fit: contain) and a 9:16
+   clip sits in a rounded portrait card in the middle. The card is sized from
+   the always-4:3 stage: height 90% of the stage height = 90% * 0.75 of its
+   width, and 9:16 of that height is 90% * 0.421875 of the stage width.
+   (No CSS aspect-ratio: Safari 12 has none.) */
+#gallery .slide.clip, #gallery .slide.card {
+  background-color: #FAF5E8;
+  background-image: radial-gradient(ellipse at 50% 50%, rgba(255, 253, 243, .95) 0%, rgba(250, 245, 232, 0) 62%);
+}
+#gallery .slide.clip video, #gallery .slide.clip img {
+  object-fit: contain; -webkit-object-fit: contain;
+}
+.chua-card {
+  position: absolute; left: 50%; top: 50%;
+  width: -webkit-calc(90% * 0.421875); width: calc(90% * 0.421875);
+  height: 90%;
+  margin: 0;
+  -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%);
+  border-radius: -webkit-calc(16 * var(--u)); border-radius: calc(16 * var(--u));
+  overflow: hidden; background: #FAF5E8;
+  box-shadow: 0 calc(8 * var(--u)) calc(26 * var(--u)) rgba(90, 66, 44, .16),
+              0 0 0 calc(2 * var(--u)) rgba(255, 252, 244, .85);
+}
+.chua-frame { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#gallery .slide .chua-frame video, #gallery .slide .chua-frame img {
+  object-fit: cover; -webkit-object-fit: cover;
+}
+#gallery .slide video.clip-still, #gallery .slide img.clip-still {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block;
+  object-fit: contain; opacity: 1;
 }
 
 /* soft light behind the clock: keeps the time readable on any picture */

@@ -202,14 +202,35 @@ const html = read('index.html');
 const sw = read('sw.js');
 const BUILD = (app.match(/const BUILD = '(v\d+)'/) || [])[1];
 const REV = (sw.match(/const REV = '(\d+)'/) || [])[1];
-ok(BUILD === 'v15', 'app.js BUILD v15');
-ok(/const VERSION = 'pochua-greenhouse-v15'/.test(sw) && REV === '15', 'sw.js VERSION/REV v15');
+ok(BUILD === 'v16', 'app.js BUILD v16');
+ok(/const VERSION = 'pochua-greenhouse-v16'/.test(sw) && REV === '16', 'sw.js VERSION/REV v16');
 ok(new RegExp(`<meta name="pochua-build" content="${BUILD}">`).test(html), 'index.html build meta matches app.js');
 const refs = [...html.matchAll(/(?:src|href)="((?:js\/|css\/|effects\.js)[^"]*)"/g)].map((m) => m[1]);
 ok(refs.length === 6 && refs.every((r) => r.endsWith('?v=' + REV)), 'index.html css/js revisioned ?v=' + REV + ' (' + refs.join(' ') + ')');
 ok(refs.some((r) => /js\/gallery\.js/.test(r)), 'index.html loads the art slideshow (js/gallery.js)');
 for (const r of refs) ok(sw.includes("'./" + r.replace('?v=' + REV, "?v=' + REV")), 'sw precaches ' + r);
 ok(/id="notice"/.test(html), 'index.html has the notice slot');
+{ // v16: the eleven 츄아 clips (5 × 16:9 fill + 6 × 9:16 card) join the ten v15 pieces
+  const gal = read('js/gallery.js');
+  const ids = [...gal.matchAll(/\{ id: '([^']+)', type: '([^']+)'/g)].map((m) => [m[1], m[2]]);
+  ok(ids.length === 21, 'gallery: 21 pieces (' + ids.length + ')');
+  const byType = {};
+  for (const [, ty] of ids) byType[ty] = (byType[ty] || 0) + 1;
+  ok(byType.image === 8 && byType.motion === 2 && byType.clip === 5 && byType.card === 6,
+    'gallery: 8 images, 2 4:3 motion, 5 16:9 clips, 6 9:16 cards (' + JSON.stringify(byType) + ')');
+  let same = [];
+  for (let i = 1; i < ids.length; i++) if (ids[i][1] === ids[i - 1][1]) same.push(ids[i][0]);
+  ok(same.length === 0, 'gallery: no kind plays twice in a row ' + same.join(','));
+  for (const s of ['chua_01_winter_cocoa', 'chua_02_lip_essence_pop', 'chua_03_snowman_play', 'chua_04_citypop_groove', 'chua_05_goodnight_pocket']) {
+    ok(new RegExp("assets/chua/" + s + "\\.mp4").test(gal), 'gallery: 16:9 clip ' + s);
+  }
+  for (let k = 1; k <= 6; k++) ok(new RegExp("assets/chua/vertical/v0" + k + "_[a-z0-9_]+\\.mp4").test(gal), 'gallery: 9:16 card 0' + k);
+  ok(/v\.setAttribute\('muted', ''\)/.test(gal) && /v\.setAttribute\('autoplay', ''\)/.test(gal) &&
+     /v\.setAttribute\('playsinline', ''\)/.test(gal) && /v\.setAttribute\('loop', ''\)/.test(gal) && /v\.muted = true/.test(gal),
+    'gallery: every clip is muted autoplay loop playsinline');
+  ok(/\.chua-card\s*\{/.test(cssNoComments) && /#FAF5E8/.test(cssNoComments), 'css: 9:16 clips sit in a #FAF5E8 portrait card');
+  ok(/#gallery \.slide\.clip video[^{]*\{[^}]*object-fit: contain/.test(cssNoComments), 'css: 16:9 clips are drawn whole on the cream wall');
+}
 { // the art, the credits and the schedule are wired in
   ok(/id="gallery"/.test(html) && /assets\/images\/wo\/cartoon_01\.jpg/.test(html), 'index.html has the slideshow stage + first piece');
   ok(/id="musicCreditLine"/.test(html) && /id="musicCredits"/.test(html), 'index.html has the ⓘ music credit line slot');

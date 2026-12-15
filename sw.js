@@ -5,6 +5,9 @@
    v15: the winter-office renewal — ten 4:3 pieces (four cartoons, four line
    drawings, two motion clips) with a 1.2 s crossfade, a 4:3 stage, and the
    17-track bossa/jazz/city-pop playlist with its CC BY 4.0 credit line.
+   v16: the eleven 츄아 (Chua) clips join the set (21 pieces). The service
+   worker still never intercepts the .mp4 files (byte ranges), so a new clip
+   is simply fetched from GitHub Pages when the slideshow preloads it.
    Retains v12/v13: iPad mini 2 / iOS 12 fixes (whole-picture view, touch taps,
    old-WebKit CSS) and the 17:30 Seoul close with the dimmed sleep curtain.
    css/js are revisioned in index.html (?v=15), so a frame that relaunches
@@ -21,8 +24,8 @@
    Old Safari (iOS 12): no navigation preload, and a redirected response is
    never cached as index.html (Safari refuses redirected navigation replies).
 */
-const VERSION = 'pochua-greenhouse-v15';
-const REV = '15';
+const VERSION = 'pochua-greenhouse-v16';
+const REV = '16';
 const SHELL = [
   './',
   './index.html',
@@ -35,6 +38,7 @@ const SHELL = [
   './js/app.js?v=' + REV,
   './assets/images/wo/cartoon_01.jpg',
   './assets/images/wo/lineart_01.jpg',
+  './assets/chua/posters/chua_01_winter_cocoa.jpg',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/icon-maskable-512.png',
@@ -50,9 +54,10 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// builds up to v14 have no update prompt: a frame still showing one of them
-// is reloaded once onto v15 where the browser allows it (WindowClient.navigate;
-// iOS 12 lacks it, so there the next app relaunch picks v15 up)
+// builds up to v15 have no update prompt or an older prompt: a frame still
+// showing one of them is reloaded once onto v16 where the browser allows it
+// (WindowClient.navigate; iOS 12 lacks it, so there the next app relaunch
+// picks v16 up)
 const NO_UPDATE_UI = /^(winter-studio-v\d+|pochua-greenhouse-v([1-9]|1[0-1]))$/;
 self.addEventListener('activate', (event) => {
   let fromOld = false;
